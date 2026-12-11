@@ -1,6 +1,6 @@
 # learn-rust
 
-`learn-rust` is a terminal app for learning Rust syntax by solving small problems. It shows a statement and starter code, lets you edit the solution in your own editor, and compiles it with `rustc` so you see the real compiler diagnostics and test results. The curriculum ships with the repo: 90 problems in 15 sections under `sections/`.
+`learn-rust` is a terminal app for learning Rust syntax by solving small problems. It shows a statement and starter code, lets you edit the solution in your own editor, and compiles it with `rustc` so you see the real compiler diagnostics and test results. The curriculum ships with the repo: 123 problems in 22 sections, grouped into 4 tracks under `sections/`.
 
 ## Requirements
 
@@ -37,7 +37,7 @@ With no subcommand, `learn-rust` launches the terminal UI.
 
 ### `learn-rust list [--json]`
 
-Lists every section and problem with its difficulty, mode, optional time estimate, and your progress marker (`[x]` passed, `[~]` attempted, `[ ]` todo). With `--json` it prints machine-readable JSON instead: sections with `id`, `title`, `description`, and problems with `id`, `key`, `title`, `difficulty`, `mode`, `minutes`, `status`, `attempts`, and `last_run`.
+Lists every track, section and problem with its difficulty, mode, optional time estimate, and your progress marker (`[x]` passed, `[~]` attempted, `[ ]` todo). With `--json` it prints machine-readable JSON instead: tracks (`id`, `title`, `description`, and nested `sections`) plus a flattened top-level `sections` list for convenience; each section has `id`, `title`, `description`, and problems with `id`, `key`, `title`, `difficulty`, `mode`, `minutes`, `status`, `attempts`, and `last_run`.
 
 ### `learn-rust run <section/problem> [--submit]`
 
@@ -53,17 +53,19 @@ Exit codes for `run`:
 
 ### `learn-rust verify`
 
-Checks every problem against its `reference.rs` and `starter.rs` (see "Content format" below), prints one `ok`/`FAIL` line per problem plus a summary such as `90 problems checked, 0 failed`, and exits `1` if any problem fails.
+Checks every problem against its `reference.rs` and `starter.rs` (see "Content format" below), prints one `ok`/`FAIL` line per problem plus a summary such as `123 problems checked, 0 failed`, and exits `1` if any problem fails.
 
 ## TUI
 
-The home screen is a problem tree grouped by section on the left (with per-section solved counts and an overall solved bar) and a preview of the selected problem on the right — title, difficulty, status, attempts, and the statement. The problem screen shows the statement (with hints you reveal one at a time) on the left, your read-only solution code on top right, and run output on the bottom right in `tests` / `compiler` / `stdout` tabs. Code is edited in `nvim` (falling back to `nano` when `nvim` is not on `PATH`; `$EDITOR` is ignored) with `e`; runs happen on a worker thread so the UI stays responsive.
+The home screen is a problem tree grouped by track, then section, on the left (with per-track and per-section solved counts and an overall solved bar; the first track and its first section start expanded, everything else collapsed) and a preview of the selected problem on the right — title, difficulty, status, attempts, and the statement. The problem screen shows the statement (with hints you reveal one at a time) on the left, your read-only solution code on top right, and run output on the bottom right in `tests` / `compiler` / `stdout` tabs. Code is edited in `nvim` (falling back to `nano` when `nvim` is not on `PATH`; `$EDITOR` is ignored) with `e`; runs happen on a worker thread so the UI stays responsive.
 
 Press `?` anywhere for the in-app keybinding overlay (`?` or `Esc` closes it).
 
+Pressing `q` or `Ctrl-C` anywhere (including with the help overlay open) does not quit immediately: it opens a centred confirmation modal over the dimmed screen. `y` / `Y` confirms and exits, `n` / `N` / `Esc` cancels, and every other key is ignored while the modal is open.
+
 Everywhere:
 
-- `q` or `Ctrl-C` — quit
+- `q` or `Ctrl-C` — quit (asks for confirmation first)
 - `?` — toggle the help overlay
 - `Esc` — close help, clear the home filter, or go back (problem screen)
 
@@ -71,13 +73,13 @@ Home screen:
 
 - `j` / `k` or `↑` / `↓` — move in the focused pane (tree selection, or preview scroll after `Tab`)
 - `Tab` / `Shift-Tab` — switch focus between the tree and the preview
-- `h` / `←` — collapse the selected section
-- `l` / `→` — expand the selected section
-- `Enter` — open the selected problem (on a section row, toggles expand/collapse)
+- `h` / `←` — collapse the selected track or section (on a problem row, collapses its section)
+- `l` / `→` — expand the selected track or section
+- `Enter` — open the selected problem (on a track or section row, toggles expand/collapse)
 - `e` — open the previewed problem and edit it in `nvim` (or `nano` if `nvim` is not on `PATH`)
 - `r` — open the previewed problem and run its visible tests
 - `g` / `G` — jump to the top / bottom of the focused pane
-- `/` — filter problems by section or problem title/id (see below)
+- `/` — filter problems by track or section title/id, or problem title/id (see below)
 
 Filter (`/` on the home screen): typing narrows the tree to matching problems, `↑`/`↓` move within the results, `Backspace` deletes, `Enter` confirms and keeps the filter, and `Esc` cancels and clears it. With a confirmed filter active, `Esc` on the home screen clears it.
 
@@ -120,21 +122,24 @@ Progress is stored in `.learn-rust/progress.json` (format version 1): per proble
 
 ## Content format
 
-Content lives under `sections/`, ordered by the `NN-` directory prefixes:
+Content lives under `sections/`, ordered by the `NN-` directory prefixes at every level: tracks group sections, and sections group problems. Tracks are purely organisational — they do not appear in problem keys (`<section-id>/<problem-id>`) or in solution paths (`solutions/<section-id>/<problem-id>.rs`), so existing solutions and progress entries keep working unchanged.
 
 ```text
 sections/
-  01-basics/
-    section.toml
-    01-make-it-mutable/
-      problem.toml
-      problem.md
-      starter.rs
-      tests.rs
-      reference.rs
-      hints.md
+  01-rust-syntax/
+    track.toml
+    01-basics/
+      section.toml
+      01-make-it-mutable/
+        problem.toml
+        problem.md
+        starter.rs
+        tests.rs
+        reference.rs
+        hints.md
 ```
 
+- `track.toml` — `id`, `title`, and `description` for the track. The `id` is the directory name without the `NN-` prefix. A missing or malformed `track.toml` is a startup error.
 - `section.toml` — `id`, `title`, and `description` for the section. The `id` is the directory name without the `NN-` prefix.
 - `problem.toml` — `id`, `title`, `difficulty` (`easy`, `medium`, or `hard`), `mode` (below), and an optional `minutes` estimate.
 - `problem.md` — the problem statement, rendered in the TUI (an absent file means an empty statement).
@@ -145,30 +150,48 @@ sections/
 
 `mode` in `problem.toml`:
 
-- `mode = "test"` (the default when omitted) — the solution is compiled together with `tests.rs`; it passes only if compilation succeeds and every test passes. Of the 90 current problems, 84 are test mode.
+- `mode = "test"` (the default when omitted) — the solution is compiled together with `tests.rs`; it passes only if compilation succeeds and every test passes. Of the 123 current problems, 117 are test mode.
 - `mode = "compile"` — only compilation matters: the solution passes if it compiles, regardless of test outcomes. These are usually problems where the starter contains a borrow-checker/lifetime error you must fix. 6 current problems use this mode.
 
 `learn-rust verify` enforces, for every problem: `reference.rs` compiles and (in test mode) passes all tests; in test mode `starter.rs` compiles but does not pass every test; in compile mode `starter.rs` fails to compile.
 
 ## Curriculum
 
-90 problems in 15 sections (84 test mode, 6 compile mode):
+123 problems in 22 sections across 4 tracks (117 test mode, 6 compile mode):
+
+Rust Syntax (`rust-syntax`):
 
 - Basics — 7 problems
 - Ownership — 6 problems
 - Borrowing — 6 problems
-- Slices and Arrays — 6 problems
 - Structs & Methods — 6 problems
 - Enums & Pattern Matching — 6 problems
 - Option & Result — 6 problems
 - String & &str — 6 problems
-- HashMaps & HashSets — 6 problems
 - Iterators & Closures — 7 problems
-- Stacks & Queues — 6 problems
 - Traits & Generics — 6 problems
 - Lifetimes — 5 problems
 - Error Handling — 5 problems
-- Easy Algorithms — 6 problems
+
+Data Structures (`data-structures`):
+
+- Arrays & Slices — 6 problems
+- HashMaps & HashSets — 6 problems
+- Stacks & Queues — 6 problems
+- Linked Lists — 5 problems
+- Binary Trees — 5 problems
+
+Simple Algorithms (`simple-algorithms`):
+
+- Warm-up Algorithms — 6 problems
+- Sorting — 4 problems
+- Two Pointers — 4 problems
+
+Advanced Algorithms (`advanced-algorithms`):
+
+- Recursion — 5 problems
+- Graphs — 5 problems
+- Dynamic Programming — 5 problems
 
 ## Design mockups
 

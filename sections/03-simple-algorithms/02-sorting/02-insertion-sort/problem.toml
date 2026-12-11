@@ -1,0 +1,5 @@
+id = "insertion-sort"
+title = "Insertion sort"
+difficulty = "medium"
+mode = "test"
+minutes = 15

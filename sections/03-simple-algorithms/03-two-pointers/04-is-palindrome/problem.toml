@@ -1,0 +1,5 @@
+id = "is-palindrome"
+title = "Is palindrome"
+difficulty = "easy"
+mode = "test"
+minutes = 10

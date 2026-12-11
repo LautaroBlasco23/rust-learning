@@ -28,7 +28,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// List sections and problems with your progress.
+    /// List tracks, sections and problems with your progress.
     List {
         /// Print machine-readable JSON instead of text.
         #[arg(long)]
@@ -114,29 +114,39 @@ fn cmd_list(root: &Path, json: bool) -> Result<ExitCode, String> {
     let content = Content::discover(root).map_err(|e| e.to_string())?;
     let progress = load_progress(root);
 
-    if json {
-        let value = serde_json::json!({
-            "sections": content.sections.iter().map(|s| {
+    let section_json = |s: &learn_rust::content::Section| {
+        serde_json::json!({
+            "id": s.id,
+            "title": s.title,
+            "description": s.description,
+            "problems": s.problems.iter().map(|p| {
+                let entry = progress.problems.get(&p.key());
                 serde_json::json!({
-                    "id": s.id,
-                    "title": s.title,
-                    "description": s.description,
-                    "problems": s.problems.iter().map(|p| {
-                        let entry = progress.problems.get(&p.key());
-                        serde_json::json!({
-                            "id": p.id,
-                            "key": p.key(),
-                            "title": p.title,
-                            "difficulty": p.difficulty.to_string(),
-                            "mode": p.mode.to_string(),
-                            "minutes": p.minutes,
-                            "status": progress.status(&p.key()).to_string(),
-                            "attempts": entry.map(|e| e.attempts).unwrap_or(0),
-                            "last_run": entry.and_then(|e| e.last_run.clone()),
-                        })
-                    }).collect::<Vec<_>>(),
+                    "id": p.id,
+                    "key": p.key(),
+                    "title": p.title,
+                    "difficulty": p.difficulty.to_string(),
+                    "mode": p.mode.to_string(),
+                    "minutes": p.minutes,
+                    "status": progress.status(&p.key()).to_string(),
+                    "attempts": entry.map(|e| e.attempts).unwrap_or(0),
+                    "last_run": entry.and_then(|e| e.last_run.clone()),
                 })
             }).collect::<Vec<_>>(),
+        })
+    };
+
+    if json {
+        let value = serde_json::json!({
+            "tracks": content.tracks().iter().map(|t| {
+                serde_json::json!({
+                    "id": t.id,
+                    "title": t.title,
+                    "description": t.description,
+                    "sections": t.sections.iter().map(section_json).collect::<Vec<_>>(),
+                })
+            }).collect::<Vec<_>>(),
+            "sections": content.sections.iter().map(section_json).collect::<Vec<_>>(),
         });
         println!(
             "{}",
@@ -145,27 +155,31 @@ fn cmd_list(root: &Path, json: bool) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
 
-    for section in &content.sections {
-        println!("{} — {}", section.title, section.description);
-        println!("  ({})", section.id);
-        for problem in &section.problems {
-            let marker = match progress.status(&problem.key()) {
-                Status::Passed => "[x]",
-                Status::Attempted => "[~]",
-                Status::Todo => "[ ]",
-            };
-            let minutes = problem
-                .minutes
-                .map(|m| format!(", {m} min"))
-                .unwrap_or_default();
-            println!(
-                "  {marker} {}  {}  ({}, {}{})",
-                problem.key(),
-                problem.title,
-                problem.difficulty,
-                problem.mode,
-                minutes
-            );
+    for track in content.tracks() {
+        println!("{} — {}", track.title, track.description);
+        println!("  ({})", track.id);
+        for section in &track.sections {
+            println!("  {} — {}", section.title, section.description);
+            println!("    ({})", section.id);
+            for problem in &section.problems {
+                let marker = match progress.status(&problem.key()) {
+                    Status::Passed => "[x]",
+                    Status::Attempted => "[~]",
+                    Status::Todo => "[ ]",
+                };
+                let minutes = problem
+                    .minutes
+                    .map(|m| format!(", {m} min"))
+                    .unwrap_or_default();
+                println!(
+                    "    {marker} {}  {}  ({}, {}{})",
+                    problem.key(),
+                    problem.title,
+                    problem.difficulty,
+                    problem.mode,
+                    minutes
+                );
+            }
         }
     }
     Ok(ExitCode::SUCCESS)

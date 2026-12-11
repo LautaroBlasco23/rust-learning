@@ -76,7 +76,10 @@ fn home_screen_shows_header_tree_preview_and_footer() {
     assert!(screen.contains("PROBLEMS"), "{screen}");
     assert!(screen.contains("PREVIEW"), "{screen}");
 
-    // Tree: first section expanded, first problem selected with a todo icon.
+    // Tree: first track + its first section expanded, rest collapsed.
+    assert!(screen.contains("Fundamentals"), "{screen}");
+    assert!(screen.contains("0/2"), "{screen}");
+    assert!(screen.contains("Text"), "{screen}");
     assert!(screen.contains("Basics"), "{screen}");
     assert!(screen.contains("○"), "{screen}");
     assert!(screen.contains("Add two numbers"), "{screen}");
@@ -307,6 +310,117 @@ fn hint_reveal_and_filter_work() {
     assert!(screen.contains("/gr"), "{screen}");
     assert!(screen.contains("Greet by name"), "{screen}");
     assert!(!screen.contains("Add two numbers"), "{screen}");
+
+    cleanup(&root);
+}
+
+#[test]
+fn track_and_section_expand_and_collapse() {
+    let (mut app, root) = fixture_app("tracks-fold");
+    let screen = render(&mut app);
+    // Second track collapsed: its section/problem are not shown.
+    assert!(screen.contains("Text"), "{screen}");
+    assert!(!screen.contains("Greet by name"), "{screen}");
+    // Second section of the first track collapsed.
+    assert!(screen.contains("Control flow"), "{screen}");
+
+    press(&mut app, KeyCode::Char('g'));
+    for _ in 0..4 {
+        press(&mut app, KeyCode::Down);
+    }
+    press(&mut app, KeyCode::Enter); // expand Text track
+    let screen = render(&mut app);
+    assert!(screen.contains("Strings"), "{screen}");
+    // Only the preview mentions it; the problem row is still hidden.
+    assert_eq!(screen.matches("Greet by name").count(), 1, "{screen}");
+
+    press(&mut app, KeyCode::Down); // onto Strings section
+    press(&mut app, KeyCode::Enter); // expand Strings section
+    let screen = render(&mut app);
+    assert!(screen.contains("Greet by name"), "{screen}");
+
+    // Enter on the problem opens it.
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.current_problem_key().as_deref(), Some("strings/greet"));
+
+    cleanup(&root);
+}
+
+#[test]
+fn quit_confirmation_modal_opens_cancels_and_confirms() {
+    let (mut app, root) = fixture_app("quit-modal");
+    press(&mut app, KeyCode::Char('q'));
+    assert!(app.quit_confirm_open());
+    assert!(!app.should_quit());
+    let screen = render(&mut app);
+    assert!(screen.contains("QUIT"), "{screen}");
+    assert!(
+        screen.contains("Are you sure you want to leave?"),
+        "{screen}"
+    );
+    assert!(screen.contains("yes"), "{screen}");
+    assert!(screen.contains("no"), "{screen}");
+
+    // Other keys are ignored while the modal is open.
+    press(&mut app, KeyCode::Char('j'));
+    press(&mut app, KeyCode::Char('/'));
+    assert!(app.quit_confirm_open());
+    assert!(!app.should_quit());
+
+    // n cancels.
+    press(&mut app, KeyCode::Char('n'));
+    assert!(!app.quit_confirm_open());
+    assert!(!app.should_quit());
+    let screen = render(&mut app);
+    assert!(!screen.contains("Are you sure you want to leave?"), "{screen}");
+
+    // q again, then y quits.
+    press(&mut app, KeyCode::Char('q'));
+    assert!(app.quit_confirm_open());
+    press(&mut app, KeyCode::Char('y'));
+    assert!(app.should_quit());
+
+    cleanup(&root);
+}
+
+#[test]
+fn quit_modal_ctrl_c_opens_and_esc_cancels() {
+    let (mut app, root) = fixture_app("quit-modal-ctrlc");
+    app.handle_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+    assert!(app.quit_confirm_open());
+    assert!(!app.should_quit());
+    press(&mut app, KeyCode::Esc);
+    assert!(!app.quit_confirm_open());
+    assert!(!app.should_quit());
+
+    cleanup(&root);
+}
+
+#[test]
+fn quit_modal_opens_over_help_overlay() {
+    let (mut app, root) = fixture_app("quit-modal-help");
+    press(&mut app, KeyCode::Char('?'));
+    press(&mut app, KeyCode::Char('q'));
+    assert!(app.quit_confirm_open());
+    assert!(!app.should_quit());
+    let screen = render(&mut app);
+    assert!(screen.contains("QUIT"), "{screen}");
+    assert!(
+        screen.contains("Are you sure you want to leave?"),
+        "{screen}"
+    );
+
+    // Cancelling returns to the help overlay, which Esc then closes.
+    press(&mut app, KeyCode::Char('N'));
+    assert!(!app.quit_confirm_open());
+    assert!(!app.should_quit());
+    let screen = render(&mut app);
+    assert!(screen.contains("KEYBINDINGS"), "{screen}");
+
+    press(&mut app, KeyCode::Esc);
+    let screen = render(&mut app);
+    assert!(!screen.contains("KEYBINDINGS"), "{screen}");
 
     cleanup(&root);
 }

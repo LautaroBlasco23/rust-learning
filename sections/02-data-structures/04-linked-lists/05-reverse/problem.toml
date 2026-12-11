@@ -1,0 +1,5 @@
+id = "reverse"
+title = "Reverse the list"
+difficulty = "medium"
+mode = "test"
+minutes = 15

@@ -1,0 +1,3 @@
+id = "dynamic-programming"
+title = "Dynamic Programming"
+description = "Build answers from smaller subproblems with tables and caches instead of recomputing."

@@ -1,0 +1,5 @@
+id = "remove-duplicates"
+title = "Remove duplicates"
+difficulty = "easy"
+mode = "test"
+minutes = 10

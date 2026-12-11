@@ -1,0 +1,3 @@
+id = "sorting"
+title = "Sorting"
+description = "Sort a Vec by hand with nested loops, swaps, and indices."

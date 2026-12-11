@@ -1,0 +1,5 @@
+id = "max-subarray"
+title = "Maximum Subarray"
+difficulty = "medium"
+mode = "test"
+minutes = 15

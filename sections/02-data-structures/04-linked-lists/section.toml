@@ -1,0 +1,3 @@
+id = "linked-lists"
+title = "Linked Lists"
+description = "Singly linked lists with Option<Box<Node>>: building, walking, and owning the chain."

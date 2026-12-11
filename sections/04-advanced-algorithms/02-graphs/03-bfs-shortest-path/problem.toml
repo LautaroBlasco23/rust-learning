@@ -1,0 +1,5 @@
+id = "bfs-shortest-path"
+title = "BFS Shortest Path"
+difficulty = "medium"
+mode = "test"
+minutes = 15

@@ -1,0 +1,3 @@
+id = "graphs"
+title = "Graphs"
+description = "Represent graphs as Vec<Vec<usize>> adjacency lists and traverse them with BFS and DFS."

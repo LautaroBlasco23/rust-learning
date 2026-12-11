@@ -1,0 +1,5 @@
+id = "two-sum-sorted"
+title = "Two sum (sorted)"
+difficulty = "medium"
+mode = "test"
+minutes = 10

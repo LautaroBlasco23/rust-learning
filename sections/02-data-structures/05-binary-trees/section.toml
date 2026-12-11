@@ -1,0 +1,3 @@
+id = "binary-trees"
+title = "Binary Trees"
+description = "Recursive tree types with Option<Box<TreeNode>>: building, counting, and walking the tree."

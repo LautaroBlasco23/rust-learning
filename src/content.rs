@@ -4,19 +4,23 @@
 //!
 //! ```text
 //! sections/
-//!   01-basics/
-//!     section.toml
-//!     01-make-it-mutable/
-//!       problem.toml
-//!       problem.md
-//!       starter.rs
-//!       tests.rs
-//!       reference.rs
-//!       hints.md          (optional)
+//!   01-rust-syntax/
+//!     track.toml
+//!     01-basics/
+//!       section.toml
+//!       01-make-it-mutable/
+//!         problem.toml
+//!         problem.md
+//!         starter.rs
+//!         tests.rs
+//!         reference.rs
+//!         hints.md          (optional)
 //! ```
 //!
-//! Ordering comes from the `NN-` directory prefix. The learner's answers
-//! live in `solutions/<section-id>/<problem-id>.rs` under the same root.
+//! Ordering comes from the `NN-` directory prefix at every level. The
+//! learner's answers live in `solutions/<section-id>/<problem-id>.rs`
+//! under the same root (tracks do not appear in solution paths or in
+//! problem keys, which stay `"<section-id>/<problem-id>"`).
 
 use serde::Deserialize;
 use std::fmt;
@@ -105,7 +109,22 @@ impl fmt::Display for ProblemMode {
     }
 }
 
-/// A section: a directory of problems under `sections/<NN>-<id>/`.
+/// A track: a group of sections under `sections/<NN>-<id>/`.
+#[derive(Debug, Clone)]
+pub struct Track {
+    /// Slug from `track.toml`, equal to the directory name without `NN-`.
+    pub id: String,
+    pub title: String,
+    /// One-line description from `track.toml`.
+    pub description: String,
+    /// The track directory.
+    pub dir: PathBuf,
+    /// Sections in directory order.
+    pub sections: Vec<Section>,
+}
+
+/// A section: a directory of problems under
+/// `sections/<NN>-<track>/<NN>-<id>/`.
 #[derive(Debug, Clone)]
 pub struct Section {
     /// Slug from `section.toml`, equal to the directory name without `NN-`.
@@ -174,55 +193,82 @@ impl Problem {
 pub struct Content {
     /// The root that was passed to [`Content::discover`].
     pub root: PathBuf,
+    /// Tracks in directory order. Also reachable via [`Content::tracks`].
+    pub tracks: Vec<Track>,
+    /// Every section, flattened across tracks in presentation order.
+    /// Kept for callers that do not care about track grouping.
     pub sections: Vec<Section>,
 }
 
 impl Content {
-    /// Discover sections and problems under `<root>/sections/`.
+    /// Discover tracks, sections and problems under `<root>/sections/`.
     ///
-    /// Directories are visited in name order, so the `NN-` prefixes define
-    /// the presentation order. Non-directories and hidden entries are
-    /// skipped.
+    /// Directories are visited in name order at every level, so the
+    /// `NN-` prefixes define the presentation order. Non-directories
+    /// and hidden entries are skipped. A missing or malformed
+    /// `track.toml` (like `section.toml` / `problem.toml`) is an error.
     pub fn discover(root: &Path) -> Result<Content, ContentError> {
         let sections_dir = root.join("sections");
         if !sections_dir.is_dir() {
             return Err(ContentError::MissingSections(root.to_path_buf()));
         }
 
-        let mut sections = Vec::new();
-        for section_dir in sorted_dirs(&sections_dir)? {
-            let raw: RawSection = parse_toml(&section_dir.join("section.toml"))?;
-            let mut problems = Vec::new();
-            for problem_dir in sorted_dirs(&section_dir)? {
-                let raw_problem: RawProblem = parse_toml(&problem_dir.join("problem.toml"))?;
-                let statement =
-                    fs::read_to_string(problem_dir.join("problem.md")).unwrap_or_default();
-                let hints_raw =
-                    fs::read_to_string(problem_dir.join("hints.md")).unwrap_or_default();
-                problems.push(Problem {
-                    id: raw_problem.id,
-                    section_id: raw.id.clone(),
-                    title: raw_problem.title,
-                    difficulty: raw_problem.difficulty,
-                    mode: raw_problem.mode.unwrap_or_default(),
-                    minutes: raw_problem.minutes,
-                    dir: problem_dir,
-                    statement,
-                    hints: split_hints(&hints_raw),
+        let mut tracks = Vec::new();
+        for track_dir in sorted_dirs(&sections_dir)? {
+            let raw_track: RawTrack = parse_toml(&track_dir.join("track.toml"))?;
+            let mut sections = Vec::new();
+            for section_dir in sorted_dirs(&track_dir)? {
+                let raw: RawSection = parse_toml(&section_dir.join("section.toml"))?;
+                let mut problems = Vec::new();
+                for problem_dir in sorted_dirs(&section_dir)? {
+                    let raw_problem: RawProblem =
+                        parse_toml(&problem_dir.join("problem.toml"))?;
+                    let statement =
+                        fs::read_to_string(problem_dir.join("problem.md")).unwrap_or_default();
+                    let hints_raw =
+                        fs::read_to_string(problem_dir.join("hints.md")).unwrap_or_default();
+                    problems.push(Problem {
+                        id: raw_problem.id,
+                        section_id: raw.id.clone(),
+                        title: raw_problem.title,
+                        difficulty: raw_problem.difficulty,
+                        mode: raw_problem.mode.unwrap_or_default(),
+                        minutes: raw_problem.minutes,
+                        dir: problem_dir,
+                        statement,
+                        hints: split_hints(&hints_raw),
+                    });
+                }
+                sections.push(Section {
+                    id: raw.id,
+                    title: raw.title,
+                    description: raw.description,
+                    dir: section_dir,
+                    problems,
                 });
             }
-            sections.push(Section {
-                id: raw.id,
-                title: raw.title,
-                description: raw.description,
-                dir: section_dir,
-                problems,
+            tracks.push(Track {
+                id: raw_track.id,
+                title: raw_track.title,
+                description: raw_track.description,
+                dir: track_dir,
+                sections,
             });
         }
+        let sections: Vec<Section> = tracks
+            .iter()
+            .flat_map(|t| t.sections.iter().cloned())
+            .collect();
         Ok(Content {
             root: root.to_path_buf(),
+            tracks,
             sections,
         })
+    }
+
+    /// Tracks in presentation order.
+    pub fn tracks(&self) -> &[Track] {
+        &self.tracks
     }
 
     /// Find a problem by key `"<section-id>/<problem-id>"`.
@@ -259,6 +305,14 @@ impl Content {
     pub fn problems(&self) -> impl Iterator<Item = &Problem> {
         self.sections.iter().flat_map(|s| s.problems.iter())
     }
+}
+
+#[derive(Debug, Deserialize)]
+struct RawTrack {
+    id: String,
+    title: String,
+    #[serde(default)]
+    description: String,
 }
 
 #[derive(Debug, Deserialize)]

@@ -1,0 +1,5 @@
+id = "count-nodes"
+title = "Count the nodes"
+difficulty = "easy"
+mode = "test"
+minutes = 10

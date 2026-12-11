@@ -1,0 +1,5 @@
+id = "to-vec"
+title = "Collect into a Vec"
+difficulty = "easy"
+mode = "test"
+minutes = 10

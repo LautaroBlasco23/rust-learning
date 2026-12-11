@@ -1,0 +1,5 @@
+id = "count-components"
+title = "Count Connected Components"
+difficulty = "medium"
+mode = "test"
+minutes = 15

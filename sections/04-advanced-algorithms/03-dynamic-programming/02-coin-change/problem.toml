@@ -1,0 +1,5 @@
+id = "coin-change"
+title = "Coin Change"
+difficulty = "medium"
+mode = "test"
+minutes = 15

@@ -20,6 +20,25 @@ fn discovers_sections_and_problems_in_order() {
     let ids: Vec<&str> = content.sections.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["basics", "control", "strings"]);
 
+    // Tracks group the sections; `tracks()` and the field agree.
+    assert_eq!(content.tracks().len(), 2);
+    assert_eq!(content.tracks.len(), 2);
+    let track_ids: Vec<&str> = content.tracks().iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(track_ids, ["fundamentals", "text"]);
+    assert_eq!(content.tracks()[0].title, "Fundamentals");
+    let fund_ids: Vec<&str> = content.tracks()[0]
+        .sections
+        .iter()
+        .map(|s| s.id.as_str())
+        .collect();
+    assert_eq!(fund_ids, ["basics", "control"]);
+    let text_ids: Vec<&str> = content.tracks()[1]
+        .sections
+        .iter()
+        .map(|s| s.id.as_str())
+        .collect();
+    assert_eq!(text_ids, ["strings"]);
+
     let add = &content.sections[0].problems[0];
     assert_eq!(add.id, "add");
     assert_eq!(add.title, "Add two numbers");
@@ -86,5 +105,24 @@ fn progress_round_trip() {
     assert_eq!(entry.attempts, 3);
     assert!(entry.last_run.is_some(), "last_run recorded");
 
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn missing_track_toml_is_an_error() {
+    let root = temp_dir("missing-track");
+    let section = root.join("sections/01-fundamentals/01-basics");
+    std::fs::create_dir_all(&section).unwrap();
+    std::fs::write(
+        section.join("section.toml"),
+        "id = \"basics\"\ntitle = \"Basics\"\n",
+    )
+    .unwrap();
+    // No sections/01-fundamentals/track.toml.
+    let err = Content::discover(&root).unwrap_err();
+    assert!(
+        err.to_string().contains("track.toml"),
+        "error should name track.toml, got: {err}"
+    );
     std::fs::remove_dir_all(&root).ok();
 }

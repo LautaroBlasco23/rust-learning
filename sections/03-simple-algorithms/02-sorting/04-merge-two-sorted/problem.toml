@@ -1,0 +1,5 @@
+id = "merge-two-sorted"
+title = "Merge two sorted slices"
+difficulty = "medium"
+mode = "test"
+minutes = 15

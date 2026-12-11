@@ -1,0 +1,5 @@
+id = "bubble-sort"
+title = "Bubble sort"
+difficulty = "easy"
+mode = "test"
+minutes = 10

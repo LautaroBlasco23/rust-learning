@@ -210,8 +210,9 @@ fn horizontal_limit(longest: usize, viewport_width: u16) -> u16 {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Row {
-    Section(usize),
-    Problem(usize, usize),
+    Track(usize),
+    Section(usize, usize),
+    Problem(usize, usize, usize),
 }
 
 struct RunMessage {
@@ -220,6 +221,7 @@ struct RunMessage {
 }
 
 struct ProblemView {
+    track_idx: usize,
     section_idx: usize,
     problem_idx: usize,
     problem: Problem,
@@ -257,7 +259,8 @@ pub struct App {
     content: Content,
     progress: Progress,
     screen: Screen,
-    expanded: HashSet<usize>,
+    expanded_tracks: HashSet<usize>,
+    expanded_sections: HashSet<(usize, usize)>,
     selected: usize,
     tree_scroll: usize,
     home_focus: HomeFocus,
@@ -266,6 +269,7 @@ pub struct App {
     filter_query: String,
     filter_active: bool,
     show_help: bool,
+    show_quit_confirm: bool,
     should_quit: bool,
     pending_edit: bool,
     problem: Option<ProblemView>,
@@ -276,17 +280,23 @@ pub struct App {
 
 impl App {
     pub fn new(content: Content, progress: Progress) -> Self {
-        // Sections start collapsed except the one containing the first problem.
-        let first_with_problems = content.sections.iter().position(|s| !s.problems.is_empty());
-        let mut expanded = HashSet::new();
-        if let Some(i) = first_with_problems {
-            expanded.insert(i);
+        // Default expansion: the first track is expanded and its first
+        // section (with problems) is expanded; everything else collapsed.
+        let mut expanded_tracks = HashSet::new();
+        let mut expanded_sections: HashSet<(usize, usize)> = HashSet::new();
+        for (ti, track) in content.tracks.iter().enumerate() {
+            if let Some(si) = track.sections.iter().position(|s| !s.problems.is_empty()) {
+                expanded_tracks.insert(ti);
+                expanded_sections.insert((ti, si));
+                break;
+            }
         }
         let mut app = App {
             content,
             progress,
             screen: Screen::Home,
-            expanded,
+            expanded_tracks,
+            expanded_sections,
             selected: 0,
             tree_scroll: 0,
             home_focus: HomeFocus::Tree,
@@ -295,6 +305,7 @@ impl App {
             filter_query: String::new(),
             filter_active: false,
             show_help: false,
+            show_quit_confirm: false,
             should_quit: false,
             pending_edit: false,
             problem: None,
@@ -304,7 +315,7 @@ impl App {
         };
         // Select the first problem row.
         let rows = app.rows();
-        if let Some(pos) = rows.iter().position(|r| matches!(r, Row::Problem(_, _))) {
+        if let Some(pos) = rows.iter().position(|r| matches!(r, Row::Problem(_, _, _))) {
             app.selected = pos;
         }
         app
@@ -312,6 +323,11 @@ impl App {
 
     pub fn should_quit(&self) -> bool {
         self.should_quit
+    }
+
+    /// Whether the quit-confirmation modal is currently open.
+    pub fn quit_confirm_open(&self) -> bool {
+        self.show_quit_confirm
     }
 
     pub fn is_running(&self) -> bool {
@@ -324,13 +340,16 @@ impl App {
 
     // ------------------------------------------------------------ tree rows
 
-    fn problem_matches(&self, section_idx: usize, problem: &Problem) -> bool {
+    fn problem_matches(&self, track_idx: usize, section_idx: usize, problem: &Problem) -> bool {
         if self.filter_query.is_empty() {
             return true;
         }
         let q = self.filter_query.to_lowercase();
-        let section = &self.content.sections[section_idx];
-        section.title.to_lowercase().contains(&q)
+        let track = &self.content.tracks[track_idx];
+        let section = &track.sections[section_idx];
+        track.title.to_lowercase().contains(&q)
+            || track.id.to_lowercase().contains(&q)
+            || section.title.to_lowercase().contains(&q)
             || section.id.to_lowercase().contains(&q)
             || problem.title.to_lowercase().contains(&q)
             || problem.id.to_lowercase().contains(&q)
@@ -339,21 +358,38 @@ impl App {
     fn rows(&self) -> Vec<Row> {
         let mut rows = Vec::new();
         let filtering = !self.filter_query.is_empty();
-        for (si, section) in self.content.sections.iter().enumerate() {
-            let matching: Vec<usize> = section
-                .problems
-                .iter()
-                .enumerate()
-                .filter(|(_, p)| self.problem_matches(si, p))
-                .map(|(pi, _)| pi)
-                .collect();
-            if filtering && matching.is_empty() {
+        for (ti, track) in self.content.tracks.iter().enumerate() {
+            // Matching problem indices per section in this track.
+            let mut per_section: Vec<Vec<usize>> = Vec::with_capacity(track.sections.len());
+            let mut any_matching = false;
+            for (si, section) in track.sections.iter().enumerate() {
+                let matching: Vec<usize> = section
+                    .problems
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| self.problem_matches(ti, si, p))
+                    .map(|(pi, _)| pi)
+                    .collect();
+                if !matching.is_empty() {
+                    any_matching = true;
+                }
+                per_section.push(matching);
+            }
+            if filtering && !any_matching {
                 continue;
             }
-            rows.push(Row::Section(si));
-            if filtering || self.expanded.contains(&si) {
-                for pi in matching {
-                    rows.push(Row::Problem(si, pi));
+            rows.push(Row::Track(ti));
+            if filtering || self.expanded_tracks.contains(&ti) {
+                for (si, matching) in per_section.into_iter().enumerate() {
+                    if filtering && matching.is_empty() {
+                        continue;
+                    }
+                    rows.push(Row::Section(ti, si));
+                    if filtering || self.expanded_sections.contains(&(ti, si)) {
+                        for pi in matching {
+                            rows.push(Row::Problem(ti, si, pi));
+                        }
+                    }
                 }
             }
         }
@@ -378,24 +414,41 @@ impl App {
     }
 
     /// The problem shown in the preview: the selected problem, or the
-    /// first (matching) problem of the selected section.
-    fn preview_problem(&self) -> Option<(usize, usize, &Problem)> {
+    /// first (matching) problem of the selected section / track.
+    fn preview_problem(&self) -> Option<(usize, usize, usize, &Problem)> {
         match self.selected_row()? {
-            Row::Problem(si, pi) => Some((si, pi, &self.content.sections[si].problems[pi])),
-            Row::Section(si) => self.content.sections[si]
+            Row::Problem(ti, si, pi) => {
+                Some((ti, si, pi, &self.content.tracks[ti].sections[si].problems[pi]))
+            }
+            Row::Section(ti, si) => self.content.tracks[ti].sections[si]
                 .problems
                 .iter()
                 .enumerate()
-                .find(|(_, p)| self.problem_matches(si, p))
-                .map(|(pi, p)| (si, pi, p)),
+                .find(|(_, p)| self.problem_matches(ti, si, p))
+                .map(|(pi, p)| (ti, si, pi, p)),
+            Row::Track(ti) => {
+                for (si, section) in self.content.tracks[ti].sections.iter().enumerate() {
+                    if let Some((pi, p)) = section
+                        .problems
+                        .iter()
+                        .enumerate()
+                        .find(|(_, p)| self.problem_matches(ti, si, p))
+                    {
+                        return Some((ti, si, pi, p));
+                    }
+                }
+                None
+            }
         }
     }
 
-    fn flat_problems(&self) -> Vec<(usize, usize)> {
+    fn flat_problems(&self) -> Vec<(usize, usize, usize)> {
         let mut out = Vec::new();
-        for (si, s) in self.content.sections.iter().enumerate() {
-            for pi in 0..s.problems.len() {
-                out.push((si, pi));
+        for (ti, t) in self.content.tracks.iter().enumerate() {
+            for (si, s) in t.sections.iter().enumerate() {
+                for pi in 0..s.problems.len() {
+                    out.push((ti, si, pi));
+                }
             }
         }
         out
@@ -457,21 +510,24 @@ impl App {
         }
     }
 
-    /// Open the problem at `(section_idx, problem_idx)`, creating its
-    /// solution file from the starter when needed.
-    pub fn open_problem_at(&mut self, section_idx: usize, problem_idx: usize) {
+    /// Open the problem at `(track_idx, section_idx, problem_idx)`,
+    /// creating its solution file from the starter when needed.
+    pub fn open_problem_at(&mut self, track_idx: usize, section_idx: usize, problem_idx: usize) {
         let Some(problem) = self
             .content
-            .sections
-            .get(section_idx)
+            .tracks
+            .get(track_idx)
+            .and_then(|t| t.sections.get(section_idx))
             .and_then(|s| s.problems.get(problem_idx))
         else {
             return;
         };
         let problem = problem.clone();
         let (code, load_err) = Self::load_code(&problem, &self.content.root.clone());
-        self.expanded.insert(section_idx);
+        self.expanded_tracks.insert(track_idx);
+        self.expanded_sections.insert((track_idx, section_idx));
         self.problem = Some(ProblemView {
+            track_idx,
             section_idx,
             problem_idx,
             problem,
@@ -498,30 +554,30 @@ impl App {
             message: load_err,
         });
         self.screen = Screen::Problem;
-        self.sync_home_selection(section_idx, problem_idx);
+        self.sync_home_selection(track_idx, section_idx, problem_idx);
         self.show_help = false;
     }
 
     /// Open a problem by key (`"<section>/<problem>"` or bare id).
     pub fn open_problem(&mut self, key: &str) -> bool {
         let flat = self.flat_problems();
-        for (si, pi) in flat {
-            if self.content.sections[si].problems[pi].key() == key
-                || self.content.sections[si].problems[pi].id == key
-            {
-                self.open_problem_at(si, pi);
+        for (ti, si, pi) in flat {
+            let problem = &self.content.tracks[ti].sections[si].problems[pi];
+            if problem.key() == key || problem.id == key {
+                self.open_problem_at(ti, si, pi);
                 return true;
             }
         }
         false
     }
 
-    fn sync_home_selection(&mut self, section_idx: usize, problem_idx: usize) {
-        self.expanded.insert(section_idx);
+    fn sync_home_selection(&mut self, track_idx: usize, section_idx: usize, problem_idx: usize) {
+        self.expanded_tracks.insert(track_idx);
+        self.expanded_sections.insert((track_idx, section_idx));
         let rows = self.rows();
         if let Some(pos) = rows
             .iter()
-            .position(|r| *r == Row::Problem(section_idx, problem_idx))
+            .position(|r| *r == Row::Problem(track_idx, section_idx, problem_idx))
         {
             self.selected = pos;
         }
@@ -529,8 +585,8 @@ impl App {
 
     fn back_to_home(&mut self) {
         if let Some(view) = &self.problem {
-            let (si, pi) = (view.section_idx, view.problem_idx);
-            self.sync_home_selection(si, pi);
+            let (ti, si, pi) = (view.track_idx, view.section_idx, view.problem_idx);
+            self.sync_home_selection(ti, si, pi);
         }
         self.screen = Screen::Home;
         self.home_focus = HomeFocus::Tree;
@@ -539,14 +595,14 @@ impl App {
     fn step_problem(&mut self, delta: i32) {
         let Some(view) = &self.problem else { return };
         let flat = self.flat_problems();
-        let cur = flat
-            .iter()
-            .position(|&(si, pi)| si == view.section_idx && pi == view.problem_idx);
+        let cur = flat.iter().position(
+            |&(ti, si, pi)| ti == view.track_idx && si == view.section_idx && pi == view.problem_idx,
+        );
         let Some(cur) = cur else { return };
         let next = (cur as i32 + delta).clamp(0, flat.len() as i32 - 1);
         if next as usize != cur {
-            let (si, pi) = flat[next as usize];
-            self.open_problem_at(si, pi);
+            let (ti, si, pi) = flat[next as usize];
+            self.open_problem_at(ti, si, pi);
         }
     }
 
@@ -750,18 +806,36 @@ impl App {
 
     // ---------------------------------------------------------------- keys
 
+    fn request_quit(&mut self) {
+        self.show_quit_confirm = true;
+    }
+
     pub fn handle_key(&mut self, key: KeyEvent) {
         if key.kind == KeyEventKind::Release {
             return;
         }
+        // Quit-confirmation modal captures every key while open.
+        if self.show_quit_confirm {
+            match key.code {
+                KeyCode::Char('y') | KeyCode::Char('Y') => {
+                    self.show_quit_confirm = false;
+                    self.should_quit = true;
+                }
+                KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
+                    self.show_quit_confirm = false;
+                }
+                _ => {}
+            }
+            return;
+        }
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
-            self.should_quit = true;
+            self.request_quit();
             return;
         }
         if self.show_help {
             match key.code {
                 KeyCode::Char('?') | KeyCode::Esc => self.show_help = false,
-                KeyCode::Char('q') => self.should_quit = true,
+                KeyCode::Char('q') => self.request_quit(),
                 _ => {}
             }
             return;
@@ -835,22 +909,29 @@ impl App {
             return;
         };
         match row {
-            Row::Section(si) => {
+            Row::Track(ti) => {
                 if expand {
-                    self.expanded.insert(si);
+                    self.expanded_tracks.insert(ti);
                 } else {
-                    self.expanded.remove(&si);
+                    self.expanded_tracks.remove(&ti);
                 }
             }
-            Row::Problem(si, _) => {
+            Row::Section(ti, si) => {
+                if expand {
+                    self.expanded_sections.insert((ti, si));
+                } else {
+                    self.expanded_sections.remove(&(ti, si));
+                }
+            }
+            Row::Problem(ti, si, _) => {
                 if !expand {
-                    self.expanded.remove(&si);
+                    self.expanded_sections.remove(&(ti, si));
                     let rows = self.rows();
-                    if let Some(pos) = rows.iter().position(|r| *r == Row::Section(si)) {
+                    if let Some(pos) = rows.iter().position(|r| *r == Row::Section(ti, si)) {
                         self.selected = pos;
                     }
                 } else {
-                    self.expanded.insert(si);
+                    self.expanded_sections.insert((ti, si));
                 }
             }
         }
@@ -858,12 +939,19 @@ impl App {
 
     fn open_selected(&mut self) {
         match self.selected_row() {
-            Some(Row::Problem(si, pi)) => self.open_problem_at(si, pi),
-            Some(Row::Section(si)) => {
-                if self.expanded.contains(&si) {
-                    self.expanded.remove(&si);
+            Some(Row::Problem(ti, si, pi)) => self.open_problem_at(ti, si, pi),
+            Some(Row::Section(ti, si)) => {
+                if self.expanded_sections.contains(&(ti, si)) {
+                    self.expanded_sections.remove(&(ti, si));
                 } else {
-                    self.expanded.insert(si);
+                    self.expanded_sections.insert((ti, si));
+                }
+            }
+            Some(Row::Track(ti)) => {
+                if self.expanded_tracks.contains(&ti) {
+                    self.expanded_tracks.remove(&ti);
+                } else {
+                    self.expanded_tracks.insert(ti);
                 }
             }
             None => {}
@@ -872,7 +960,7 @@ impl App {
 
     fn handle_home_key(&mut self, key: KeyEvent) {
         match key.code {
-            KeyCode::Char('q') => self.should_quit = true,
+            KeyCode::Char('q') => self.request_quit(),
             KeyCode::Char('?') => self.show_help = true,
             KeyCode::Char('/') => {
                 self.filter_active = true;
@@ -922,20 +1010,17 @@ impl App {
                 }
             }
             KeyCode::Enter => {
-                if let Some((si, pi, _)) = self.preview_problem() {
-                    let _ = (si, pi);
-                }
                 self.open_selected();
             }
             KeyCode::Char('e') => {
-                if let Some((si, pi, _)) = self.preview_problem() {
-                    self.open_problem_at(si, pi);
+                if let Some((ti, si, pi, _)) = self.preview_problem() {
+                    self.open_problem_at(ti, si, pi);
                     self.pending_edit = true;
                 }
             }
             KeyCode::Char('r') => {
-                if let Some((si, pi, _)) = self.preview_problem() {
-                    self.open_problem_at(si, pi);
+                if let Some((ti, si, pi, _)) = self.preview_problem() {
+                    self.open_problem_at(ti, si, pi);
                     self.start_run(false);
                 }
             }
@@ -1039,7 +1124,7 @@ impl App {
 
     fn handle_problem_key(&mut self, key: KeyEvent) {
         match key.code {
-            KeyCode::Char('q') => self.should_quit = true,
+            KeyCode::Char('q') => self.request_quit(),
             KeyCode::Char('?') => self.show_help = true,
             KeyCode::Esc => self.back_to_home(),
             KeyCode::Tab => {
@@ -1145,6 +1230,9 @@ impl App {
         }
         if self.show_help {
             self.draw_help(frame, area);
+        }
+        if self.show_quit_confirm {
+            self.draw_quit_confirm(frame, area);
         }
     }
 
@@ -1319,18 +1407,67 @@ impl App {
         } else {
             Span::styled("  ", bar_style)
         }];
+        // Append `title` plus a right-aligned `done/total` counter.
+        let push_counter_row = |spans: &mut Vec<Span<'static>>,
+                                    title: String,
+                                    counter: String,
+                                    title_style: Style| {
+            spans.push(Span::styled(title, title_style));
+            let used: usize = spans.iter().map(|s| s.width()).sum();
+            let counter_width = counter.chars().count();
+            let pad = width.saturating_sub(used + counter_width).max(1);
+            spans.push(Span::styled(" ".repeat(pad), Style::default().bg(bg)));
+            spans.push(Span::styled(counter, Style::default().fg(MUTED).bg(bg)));
+        };
+        let filtering = !self.filter_query.is_empty();
         match row {
-            Row::Section(si) => {
-                let section = &self.content.sections[si];
-                let expanded = self.expanded.contains(&si)
-                    || !self.filter_query.is_empty()
-                        && section.problems.iter().any(|p| self.problem_matches(si, p));
+            Row::Track(ti) => {
+                let track = &self.content.tracks[ti];
+                let expanded = self.expanded_tracks.contains(&ti)
+                    || (filtering
+                        && track.sections.iter().enumerate().any(|(si, s)| {
+                            s.problems.iter().any(|p| self.problem_matches(ti, si, p))
+                        }));
+                let (done, total) = track
+                    .sections
+                    .iter()
+                    .flat_map(|s| s.problems.iter())
+                    .fold((0usize, 0usize), |(d, t), p| {
+                        (
+                            d + usize::from(self.progress.status(&p.key()) == Status::Passed),
+                            t + 1,
+                        )
+                    });
+                spans.push(Span::styled(
+                    if expanded { "▾ " } else { "▸ " },
+                    Style::default().fg(MUTED).bg(bg),
+                ));
+                let title_style = Style::default()
+                    .fg(TEXT)
+                    .bg(bg)
+                    .add_modifier(Modifier::BOLD);
+                push_counter_row(
+                    &mut spans,
+                    track.title.clone(),
+                    format!("{done}/{total}"),
+                    title_style,
+                );
+            }
+            Row::Section(ti, si) => {
+                let section = &self.content.tracks[ti].sections[si];
+                let expanded = self.expanded_sections.contains(&(ti, si))
+                    || (filtering
+                        && section
+                            .problems
+                            .iter()
+                            .any(|p| self.problem_matches(ti, si, p)));
                 let done = section
                     .problems
                     .iter()
                     .filter(|p| self.progress.status(&p.key()) == Status::Passed)
                     .count();
                 let counter = format!("{done}/{}", section.problems.len());
+                spans.push(Span::styled("  ", bar_style));
                 spans.push(Span::styled(
                     if expanded { "▾ " } else { "▸ " },
                     Style::default().fg(MUTED).bg(bg),
@@ -1341,17 +1478,12 @@ impl App {
                 } else {
                     title_style
                 };
-                spans.push(Span::styled(section.title.clone(), title_style));
-                let used: usize = spans.iter().map(|s| s.width()).sum();
-                let counter_width = counter.chars().count();
-                let pad = width.saturating_sub(used + counter_width).max(1);
-                spans.push(Span::styled(" ".repeat(pad), Style::default().bg(bg)));
-                spans.push(Span::styled(counter, Style::default().fg(MUTED).bg(bg)));
+                push_counter_row(&mut spans, section.title.clone(), counter, title_style);
             }
-            Row::Problem(si, pi) => {
-                let problem = &self.content.sections[si].problems[pi];
+            Row::Problem(ti, si, pi) => {
+                let problem = &self.content.tracks[ti].sections[si].problems[pi];
                 let status = self.progress.status(&problem.key());
-                spans.push(Span::styled(" ", bar_style));
+                spans.push(Span::styled("    ", bar_style));
                 spans.push(Span::styled(
                     status_icon(status),
                     Style::default().fg(status_color(status)).bg(bg),
@@ -1379,8 +1511,8 @@ impl App {
         let inner = block.inner(area);
         let mut lines: Vec<Line<'static>> = Vec::new();
         match self.preview_problem() {
-            Some((si, _pi, problem)) => {
-                let section = self.content.sections[si].clone();
+            Some((ti, si, _pi, problem)) => {
+                let section = self.content.tracks[ti].sections[si].clone();
                 let problem = problem.clone();
                 let status = self.progress.status(&problem.key());
                 let attempts = self.attempts(&problem.key());
@@ -2026,6 +2158,55 @@ impl App {
             Span::styled(" to close", muted()),
         ]);
         frame.render_widget(Paragraph::new(foot).alignment(Alignment::Center), chunks[1]);
+    }
+
+    fn draw_quit_confirm(&self, frame: &mut Frame, area: Rect) {
+        // Dim everything drawn so far (including a help overlay under it).
+        {
+            let buf = frame.buffer_mut();
+            for cell in buf.content.iter_mut() {
+                cell.modifier.insert(Modifier::DIM);
+            }
+        }
+        let width = (((area.width as u32) * 70) / 100).clamp(36, 48);
+        let width = width.min(area.width as u32) as u16;
+        let height = 5u16.min(area.height);
+        let x = area.x + area.width.saturating_sub(width) / 2;
+        let y = area.y + area.height.saturating_sub(height) / 2;
+        let panel = Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        frame.render_widget(Clear, panel);
+        let block = Block::default()
+            .borders(Borders::ALL)
+            .border_style(fg(FOCUS))
+            .style(Style::default().bg(BG).fg(TEXT))
+            .title(Span::styled(
+                " QUIT ",
+                Style::default().fg(ACCENT).add_modifier(Modifier::BOLD),
+            ));
+        let inner = block.inner(panel);
+        frame.render_widget(block, panel);
+        let lines = vec![
+            Line::from(""),
+            Line::from(Span::styled(
+                "Are you sure you want to leave?",
+                Style::default().fg(TEXT),
+            )),
+            Line::from(vec![
+                key_chip("y"),
+                Span::styled(" yes  ", muted()),
+                key_chip("n"),
+                Span::styled(" no", muted()),
+            ]),
+        ];
+        frame.render_widget(
+            Paragraph::new(lines).alignment(Alignment::Center),
+            inner,
+        );
     }
 }
 

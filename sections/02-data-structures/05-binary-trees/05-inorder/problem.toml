@@ -1,0 +1,5 @@
+id = "inorder"
+title = "In-order traversal"
+difficulty = "medium"
+mode = "test"
+minutes = 15

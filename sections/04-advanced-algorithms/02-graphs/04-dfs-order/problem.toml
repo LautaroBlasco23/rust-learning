@@ -1,0 +1,5 @@
+id = "dfs-order"
+title = "DFS Visit Order"
+difficulty = "medium"
+mode = "test"
+minutes = 15

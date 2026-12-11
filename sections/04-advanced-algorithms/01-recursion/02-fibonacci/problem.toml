@@ -1,0 +1,5 @@
+id = "fibonacci"
+title = "Fibonacci"
+difficulty = "easy"
+mode = "test"
+minutes = 10

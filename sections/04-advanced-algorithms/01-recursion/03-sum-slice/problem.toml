@@ -1,0 +1,5 @@
+id = "sum-slice"
+title = "Sum a Slice Recursively"
+difficulty = "easy"
+mode = "test"
+minutes = 10

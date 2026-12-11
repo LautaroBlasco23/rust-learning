@@ -1,0 +1,5 @@
+id = "adjacency-list"
+title = "Build an Adjacency List"
+difficulty = "easy"
+mode = "test"
+minutes = 10
