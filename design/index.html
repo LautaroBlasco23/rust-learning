@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>learn-rust — design mockups</title><link rel="stylesheet" href="style.css"></head>
+<body><main class="gallery"><div class="g-frame">
+  <div class="titlebar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="tb-name">learn-rust — design gallery</span><span class="tb-right">static mockups · no build step</span></div>
+  <header class="g-head">
+    <h1><span class="accent">learn-rust</span> — design mockups</h1>
+    <p>Static HTML/CSS mockups for a ratatui TUI where you practice Rust by solving small problems — open each screen in a browser to judge layout, focus and colour before any Rust is written.</p>
+  </header>
+  <div class="g-body">
+    <h2>Screens</h2>
+    <div class="cards">
+      <a class="card" href="01-home.html"><span class="num">01</span><h3>Home</h3><p>Problem tree left; selected-problem preview right.</p><span class="open">Open 01-home.html →</span></a>
+      <a class="card" href="02-problem.html"><span class="num">02</span><h3>Problem</h3><p>Statement left; code + failing test output right.</p><span class="open">Open 02-problem.html →</span></a>
+      <a class="card" href="03-compile-error.html"><span class="num">03</span><h3>Compile error</h3><p>Compiler tab shows a rustc E0502 borrow-checker error.</p><span class="open">Open 03-compile-error.html →</span></a>
+      <a class="card" href="04-help.html"><span class="num">04</span><h3>Help overlay</h3><p>Home dimmed behind a centred Keybindings panel.</p><span class="open">Open 04-help.html →</span></a>
+    </div>
+
+    <h2>Colour palette</h2>
+    <div class="swatches" id="swatches"></div>
+    <div class="syn-strip">Syntax:&nbsp;
+      <span class="dot2" style="background:#ff7b72"></span>keyword #ff7b72
+      <span class="dot2" style="background:#d2a8ff"></span>function #d2a8ff
+      <span class="dot2" style="background:#79c0ff"></span>type/number #79c0ff
+      <span class="dot2" style="background:#a5d6ff"></span>string #a5d6ff
+      <span class="dot2" style="background:#8b949e"></span>comment #8b949e
+      <span class="dot2" style="background:#ffa657"></span>macro/attribute #ffa657
+    </div>
+
+    <h2>Design notes</h2>
+    <ul class="notes">
+      <li><b>Layout proportions.</b> Home splits roughly 35% tree / 65% preview so titles stay scannable while the statement has room to breathe; the problem screen mirrors this at about 45% statement / 55% code+output.</li>
+      <li><b>Focus indication.</b> The focused pane gets an accent-orange border (<span class="muted">--border-focus</span>); the selected tree row gets the same accent as a 2px left bar plus a raised background, so focus reads at a glance.</li>
+      <li><b>Status vocabulary.</b> <span class="green">✓</span> passed, <span class="yellow">◐</span> attempted, <span class="muted">○</span> todo; sections use ▾/▸ to disclose. Difficulty is always a chip: easy green, medium yellow, hard red.</li>
+      <li><b>Read-only code pane.</b> Code is shown read-only inside the app; pressing <span class="key">e</span> hands off to the user's real $EDITOR, avoiding a half-built embedded editor.</li>
+      <li><b>Output pane tabs.</b> tests / compiler / stdout share one pane under the code, so a run never steals space from the statement; the active tab is underlined in accent.</li>
+      <li><b>Footer keybinding bar.</b> A fixed bottom bar always shows the keys available on the current screen as highlighted key chips with muted labels — the help overlay (<span class="key">?</span>) lists the full set.</li>
+      <li><b>Terminal-first styling.</b> Monospace, left-aligned panes, titles on the top border like a ratatui Block.</li>
+      <li><b>Themeable by variable.</b> Every colour is a CSS custom property in style.css — a light theme is just a new :root block.</li>
+    </ul>
+  </div>
+  <div class="g-foot">learn-rust · design mockups · screens are static — no Rust code yet</div>
+</div></main>
+<script>
+var palette=[
+ ["--bg","#0d1117"],["--panel","#11161f"],["--panel-alt","#161c26"],
+ ["--border","#2a3441"],["--border-focus","#f0883e"],["--text","#e6edf3"],
+ ["--muted","#8b949e"],["--accent","#f0883e"],["--green","#3fb950"],
+ ["--red","#f85149"],["--yellow","#d29922"],["--blue","#58a6ff"]
+];
+document.getElementById("swatches").innerHTML=palette.map(function(p){
+  return '<div class="swatch"><div class="chip-color" style="background:'+p[1]+'"></div><div class="sw-meta"><span class="sw-name">'+p[0]+'</span><br><span class="sw-hex">'+p[1]+'</span></div></div>';
+}).join("");
+</script>
+</body></html>

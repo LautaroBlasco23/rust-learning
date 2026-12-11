@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>learn-rust — Two Sum</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="frame-outer"><div class="frame">
+  <div class="titlebar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="tb-name">learn-rust — arrays &gt; Two Sum</span><span class="tb-right">solutions/arrays/two_sum.rs</span></div>
+  <div class="topbar"><span class="crumbs">arrays<span class="sep">&gt;</span><b>Two Sum</b></span><span class="spacer"></span>
+    <span class="chip chip-easy">easy</span><span class="chip chip-status-attempted">◐ attempted</span></div>
+
+  <div class="prob-main">
+    <section class="pane statement"><span class="pane-title accent"> Problem </span>
+      <p>Given an array of integers and a target, return the indices of the two numbers such that they add up to the target.</p>
+      <p>You may assume that each input would have <b>exactly one solution</b>, and you may not use the <i>same</i> element twice. You can return the answer in any order.</p>
+      <div class="sec-h">Examples</div>
+      <div class="io-block"><span class="lbl">Input:</span> nums = [2,7,11,15], target = 9
+<span class="lbl">Output:</span> [0,1]</div>
+      <div class="io-block"><span class="lbl">Input:</span> nums = [3,2,4], target = 6
+<span class="lbl">Output:</span> [1,2]</div>
+      <div class="sec-h">Constraints</div>
+      <ul class="cons">
+        <li>2 &lt;= nums.len() &lt;= 10^4</li>
+        <li>-10^9 &lt;= nums[i], target &lt;= 10^9</li>
+        <li>Only one valid answer exists</li>
+      </ul>
+      <div class="hints-line">Hints (2) — press <span class="key">h</span> to reveal</div>
+    </section>
+
+    <div class="right-col">
+      <section class="pane code-pane focused"><span class="pane-title accent path"> solutions/arrays/two_sum.rs </span><span class="pane-title pane-title-right">read-only · press e to edit</span>
+<pre><span class="cline"><span class="ln">1</span><span><span class="kw">pub fn</span> <span class="fn">two_sum</span>(nums: &amp;[<span class="ty">i32</span>], target: <span class="ty">i32</span>) -&gt; <span class="ty">Vec</span>&lt;<span class="ty">usize</span>&gt; {</span></span><span class="cline"><span class="ln">2</span><span>    <span class="kw">let mut</span> seen = std::collections::<span class="ty">HashMap</span>::<span class="fn">new</span>();</span></span><span class="cline"><span class="ln">3</span><span>    <span class="kw">for</span> (i, n) <span class="kw">in</span> nums.<span class="fn">iter</span>().<span class="fn">enumerate</span>() {</span></span><span class="cline"><span class="ln">4</span><span>        <span class="cm">// TODO: implement</span></span></span><span class="cline"><span class="ln">5</span><span>        <span class="kw">let</span> _ = (i, n);</span></span><span class="cline"><span class="ln">6</span><span>    }</span></span><span class="cline"><span class="ln">7</span><span>    <span class="mc">vec!</span>[]</span></span><span class="cline"><span class="ln">8</span><span>}</span></span></pre>
+      </section>
+
+      <section class="pane output-pane"><span class="pane-title"> Output </span>
+        <div class="out-head"><span class="muted" style="font-size:12px">last run · 0.38s</span><span class="out-meta">tests 4/5 · 0.38s</span></div>
+        <div class="tabs"><span class="tab active">tests</span><span class="tab">compiler</span><span class="tab">stdout</span></div>
+        <div class="testlist">
+          <div class="trow"><span class="tic green">✓</span><span class="green">test_example_1</span><span class="muted" style="margin-left:auto">0.01s</span></div>
+          <div class="trow"><span class="tic green">✓</span><span class="green">test_example_2</span><span class="muted" style="margin-left:auto">0.01s</span></div>
+          <div class="trow"><span class="tic green">✓</span><span class="green">test_example_3</span><span class="muted" style="margin-left:auto">0.01s</span></div>
+          <div class="trow"><span class="tic green">✓</span><span class="green">test_single_element_pair</span><span class="muted" style="margin-left:auto">0.01s</span></div>
+          <div class="trow"><span class="tic red">✗</span><span class="red">test_hidden_duplicates</span><span class="muted" style="margin-left:auto">0.02s</span></div>
+          <div class="tdetail">assertion `left == right` failed</div>
+          <div class="tdetail">left: [1, 2] &nbsp; right: [0, 3]</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span class="hint"><span class="key">e</span> edit</span>
+    <span class="hint"><span class="key">r</span> run</span>
+    <span class="hint"><span class="key">s</span> submit</span>
+    <span class="hint"><span class="key">h</span> hint</span>
+    <span class="hint"><span class="key">Tab</span> pane</span>
+    <span class="hint"><span class="key">n</span> next</span>
+    <span class="hint"><span class="key">Esc</span> back</span>
+    <span class="right">tests 4/5</span>
+  </div>
+</div></div></body></html>

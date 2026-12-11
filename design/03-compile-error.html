@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>learn-rust — Fix Double Mutable Borrow</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="frame-outer"><div class="frame">
+  <div class="titlebar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="tb-name">learn-rust — borrow_checker &gt; Fix Double Mutable Borrow</span><span class="tb-right">solutions/borrow_checker/double_mut_borrow.rs</span></div>
+  <div class="topbar"><span class="crumbs">borrow_checker<span class="sep">&gt;</span><b>Fix Double Mutable Borrow</b></span><span class="spacer"></span>
+    <span class="chip chip-hard">hard</span><span class="chip chip-status-error">✗ compile error</span></div>
+
+  <div class="prob-main">
+    <section class="pane statement"><span class="pane-title accent"> Problem </span>
+      <p>The starter code does <b>not compile</b>: it holds a shared (immutable) borrow of <span class="blue">v</span> in <span class="blue">first</span> while also trying to push onto <span class="blue">v</span>. A mutable borrow cannot coexist with that shared borrow — exactly what the borrow checker rejects.</p>
+      <p>Rewrite the function so it compiles <b>and</b> passes the tests. <span class="yellow">push_twice</span> should add <span class="blue">a</span> and <span class="blue">b</span> to the first element of <span class="blue">v</span> (in that order) without holding overlapping borrows.</p>
+      <div class="sec-h">Goal</div>
+      <ul class="cons">
+        <li>cargo/rustc: no errors</li>
+        <li>All visible tests pass</li>
+        <li>No <span class="blue">unsafe</span>, no cloning the whole Vec</li>
+      </ul>
+      <div class="sec-h">Examples</div>
+      <div class="io-block"><span class="lbl">Input:</span> v = [10], a = 1, b = 2
+<span class="lbl">Output:</span> v = [13]</div>
+      <div class="hints-line">Hints (1) — press <span class="key">h</span> to reveal</div>
+    </section>
+
+    <div class="right-col">
+      <section class="pane code-pane focused"><span class="pane-title accent path"> solutions/borrow_checker/double_mut_borrow.rs </span><span class="pane-title pane-title-right">read-only · press e to edit</span>
+<pre><span class="cline"><span class="ln">1</span><span><span class="kw">pub fn</span> <span class="fn">push_twice</span>(v: &amp;<span class="kw">mut</span> <span class="ty">Vec</span>&lt;<span class="ty">i32</span>&gt;, a: <span class="ty">i32</span>, b: <span class="ty">i32</span>) {</span></span><span class="cline"><span class="ln">2</span><span>    <span class="kw">let</span> first = &amp;v[<span class="num">0</span>];</span></span><span class="cline"><span class="ln">3</span><span>    v.<span class="fn">push</span>(a);</span></span><span class="cline"><span class="ln">4</span><span>    *first += b;</span></span><span class="cline"><span class="ln">5</span><span>}</span></span></pre>
+      </section>
+
+      <section class="pane output-pane"><span class="pane-title"> Output </span>
+        <div class="out-head"><span class="muted" style="font-size:12px">last run failed to compile</span><span class="out-meta">compiler · exit 101</span></div>
+        <div class="tabs"><span class="tab">tests</span><span class="tab active">compiler</span><span class="tab">stdout</span></div>
+        <div class="diag"><span class="errhead">error[E0502]:</span> cannot borrow `*v` as mutable because it is also borrowed as immutable
+<span class="loc"> --&gt; solutions/borrow_checker/double_mut_borrow.rs:3:5</span>
+<span class="gut">  |
+2 |     let first = &amp;v[0];
+  |                  <span class="hl-blue">----- immutable borrow occurs here</span>
+3 |     v.push(a);
+  |     <span class="hl-red">^^^^^^^^^ mutable borrow occurs here</span>
+4 |     *first += b;
+  |     <span class="hl-blue">------ immutable borrow later used here</span>
+  |</span>
+<span class="errhead">error:</span> aborting due to 1 previous error</div>
+      </section>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span class="hint"><span class="key">e</span> edit</span>
+    <span class="hint"><span class="key">r</span> run</span>
+    <span class="hint"><span class="key">s</span> submit</span>
+    <span class="hint"><span class="key">h</span> hint</span>
+    <span class="hint"><span class="key">Tab</span> pane</span>
+    <span class="hint"><span class="key">n</span> next</span>
+    <span class="hint"><span class="key">Esc</span> back</span>
+    <span class="right red">compile error</span>
+  </div>
+</div></div></body></html>
