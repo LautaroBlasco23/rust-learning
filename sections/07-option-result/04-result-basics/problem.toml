@@ -1,0 +1,5 @@
+id = "result-basics"
+title = "Returning Result on failure"
+difficulty = "easy"
+mode = "test"
+minutes = 5

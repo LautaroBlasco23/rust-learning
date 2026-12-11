@@ -1,0 +1,5 @@
+id = "add"
+title = "Add two numbers"
+difficulty = "easy"
+mode = "test"
+minutes = 5

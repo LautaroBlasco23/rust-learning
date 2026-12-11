@@ -1,0 +1,5 @@
+id = "exhaustive-match"
+title = "Fix a non-exhaustive match"
+difficulty = "medium"
+mode = "compile"
+minutes = 5

@@ -1,0 +1,5 @@
+id = "parse"
+title = "Parsing text into numbers"
+difficulty = "easy"
+mode = "test"
+minutes = 5

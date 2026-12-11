@@ -1,0 +1,5 @@
+id = "fizzbuzz"
+title = "FizzBuzz"
+difficulty = "easy"
+mode = "test"
+minutes = 8

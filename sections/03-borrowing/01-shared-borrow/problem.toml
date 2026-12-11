@@ -1,0 +1,5 @@
+id = "shared-borrow"
+title = "Shared borrow"
+difficulty = "easy"
+mode = "test"
+minutes = 5

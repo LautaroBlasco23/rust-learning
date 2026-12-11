@@ -1,0 +1,5 @@
+id = "format-macro"
+title = "Building strings with format!"
+difficulty = "easy"
+mode = "test"
+minutes = 5

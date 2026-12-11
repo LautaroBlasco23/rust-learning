@@ -1,0 +1,5 @@
+id = "map-and-then"
+title = "Transforming with map and and_then"
+difficulty = "medium"
+mode = "test"
+minutes = 10

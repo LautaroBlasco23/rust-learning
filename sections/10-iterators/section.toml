@@ -1,0 +1,3 @@
+id = "iterators"
+title = "Iterators & Closures"
+description = "Process collections lazily with adapters like `map`, `filter`, and `fold`, plus closures that capture their environment."

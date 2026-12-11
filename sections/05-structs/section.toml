@@ -1,0 +1,3 @@
+id = "structs"
+title = "Structs & Methods"
+description = "Declare structs, construct values, and organise behaviour with impl blocks."

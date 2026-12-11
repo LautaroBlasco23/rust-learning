@@ -1,0 +1,5 @@
+id = "push-str"
+title = "Building strings with push_str"
+difficulty = "easy"
+mode = "test"
+minutes = 5

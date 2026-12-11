@@ -1,0 +1,5 @@
+id = "impl-display"
+title = "Implement Display"
+difficulty = "easy"
+mode = "test"
+minutes = 5

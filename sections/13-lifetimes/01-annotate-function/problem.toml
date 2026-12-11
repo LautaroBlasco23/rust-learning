@@ -1,0 +1,5 @@
+id = "annotate-function"
+title = "Annotate a function"
+difficulty = "easy"
+mode = "test"
+minutes = 5

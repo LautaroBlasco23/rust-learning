@@ -1,0 +1,5 @@
+id = "one-mutable-or-many-shared"
+title = "One mutable or many shared"
+difficulty = "easy"
+mode = "compile"
+minutes = 5

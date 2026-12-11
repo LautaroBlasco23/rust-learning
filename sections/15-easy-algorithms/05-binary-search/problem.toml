@@ -1,0 +1,5 @@
+id = "binary-search"
+title = "Binary search"
+difficulty = "medium"
+mode = "test"
+minutes = 10

@@ -1,0 +1,5 @@
+id = "queue-with-vecdeque"
+title = "Queue with VecDeque"
+difficulty = "easy"
+mode = "test"
+minutes = 8

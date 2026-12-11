@@ -1,0 +1,5 @@
+id = "enum-with-data"
+title = "Enum variants carrying data"
+difficulty = "easy"
+mode = "test"
+minutes = 5

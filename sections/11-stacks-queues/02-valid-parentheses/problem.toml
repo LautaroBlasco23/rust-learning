@@ -1,0 +1,5 @@
+id = "valid-parentheses"
+title = "Valid parentheses"
+difficulty = "medium"
+mode = "test"
+minutes = 10

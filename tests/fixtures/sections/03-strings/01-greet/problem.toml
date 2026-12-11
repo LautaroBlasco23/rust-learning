@@ -1,0 +1,4 @@
+id = "greet"
+title = "Greet by name"
+difficulty = "medium"
+mode = "test"

@@ -1,0 +1,5 @@
+id = "borrow-in-loop"
+title = "Borrow in a loop"
+difficulty = "medium"
+mode = "compile"
+minutes = 10

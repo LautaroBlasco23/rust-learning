@@ -1,0 +1,3 @@
+id = "enums"
+title = "Enums & Pattern Matching"
+description = "Model a value that can be one of a few shapes, and handle every case with match."

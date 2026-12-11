@@ -1,0 +1,3 @@
+id = "lifetimes"
+title = "Lifetimes"
+description = "Tell the compiler how long references live so borrowed data stays valid."

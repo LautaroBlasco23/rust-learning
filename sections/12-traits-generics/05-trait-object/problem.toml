@@ -1,0 +1,5 @@
+id = "trait-object"
+title = "Trait objects"
+difficulty = "medium"
+mode = "test"
+minutes = 8

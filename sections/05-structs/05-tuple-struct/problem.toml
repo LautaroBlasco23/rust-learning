@@ -1,0 +1,5 @@
+id = "tuple-struct"
+title = "Tuple structs and newtypes"
+difficulty = "easy"
+mode = "test"
+minutes = 5

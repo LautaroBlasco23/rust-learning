@@ -1,0 +1,5 @@
+id = "from-impl"
+title = "Implement From"
+difficulty = "medium"
+mode = "test"
+minutes = 8

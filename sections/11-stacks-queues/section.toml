@@ -1,0 +1,3 @@
+id = "stacks-queues"
+title = "Stacks & Queues"
+description = "Build LIFO stacks and FIFO queues from `Vec` and `VecDeque`, then combine them."

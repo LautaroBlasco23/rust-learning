@@ -1,0 +1,5 @@
+id = "need-mut"
+title = "Make it mutable"
+difficulty = "easy"
+mode = "compile"
+minutes = 3

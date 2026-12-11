@@ -1,0 +1,5 @@
+id = "struct-holding-reference"
+title = "Structs holding references"
+difficulty = "easy"
+mode = "test"
+minutes = 5

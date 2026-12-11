@@ -1,0 +1,5 @@
+id = "longest-slice"
+title = "Longest slice"
+difficulty = "easy"
+mode = "test"
+minutes = 5

@@ -1,0 +1,5 @@
+id = "impl-methods"
+title = "Methods in an impl block"
+difficulty = "easy"
+mode = "test"
+minutes = 5

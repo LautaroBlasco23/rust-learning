@@ -1,0 +1,3 @@
+id = "error-handling"
+title = "Error Handling"
+description = "Define error types and propagate failures cleanly with Result and ?."

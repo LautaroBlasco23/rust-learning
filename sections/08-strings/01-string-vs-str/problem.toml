@@ -1,0 +1,5 @@
+id = "string-vs-str"
+title = "String and &str conversions"
+difficulty = "easy"
+mode = "test"
+minutes = 5

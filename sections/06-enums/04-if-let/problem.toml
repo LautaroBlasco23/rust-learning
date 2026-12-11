@@ -1,0 +1,5 @@
+id = "if-let"
+title = "Rewriting a match with if let"
+difficulty = "easy"
+mode = "test"
+minutes = 5

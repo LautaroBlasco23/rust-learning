@@ -1,0 +1,5 @@
+id = "derive-debug-partialeq"
+title = "Deriving Debug and PartialEq"
+difficulty = "easy"
+mode = "compile"
+minutes = 5

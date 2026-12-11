@@ -1,0 +1,3 @@
+id = "option-result"
+title = "Option & Result"
+description = "Represent 'maybe there is a value' with Option and 'this can fail' with Result."

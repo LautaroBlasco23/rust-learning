@@ -1,0 +1,5 @@
+id = "mutate-in-place"
+title = "Mutate in place"
+difficulty = "easy"
+mode = "test"
+minutes = 5

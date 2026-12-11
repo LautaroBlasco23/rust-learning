@@ -1,0 +1,5 @@
+id = "stack-with-vec"
+title = "Stack with Vec"
+difficulty = "easy"
+mode = "test"
+minutes = 8

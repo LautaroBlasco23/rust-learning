@@ -1,0 +1,5 @@
+id = "map-error"
+title = "Map errors with map_err"
+difficulty = "medium"
+mode = "test"
+minutes = 8

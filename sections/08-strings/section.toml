@@ -1,0 +1,3 @@
+id = "strings"
+title = "String & &str"
+description = "Work with owned String and borrowed &str: building, searching, splitting, and parsing text."

@@ -1,0 +1,5 @@
+id = "split-borrow"
+title = "Split borrow"
+difficulty = "easy"
+mode = "test"
+minutes = 5

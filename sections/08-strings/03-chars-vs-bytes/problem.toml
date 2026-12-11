@@ -1,0 +1,5 @@
+id = "chars-vs-bytes"
+title = "Characters vs bytes"
+difficulty = "easy"
+mode = "test"
+minutes = 5

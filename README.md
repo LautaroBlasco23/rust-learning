@@ -1,0 +1,175 @@
+# learn-rust
+
+`learn-rust` is a terminal app for learning Rust syntax by solving small problems. It shows a statement and starter code, lets you edit the solution in your own editor, and compiles it with `rustc` so you see the real compiler diagnostics and test results. The curriculum ships with the repo: 90 problems in 15 sections under `sections/`.
+
+## Requirements
+
+- A Rust toolchain (`cargo` and `rustc` on `PATH`). The app shells out to `rustc` to compile and run every solution, so `rustc` must stay available at run time.
+- A terminal for the TUI.
+- `$EDITOR` for editing solutions from inside the TUI (falls back to `nvim` when `EDITOR` is unset or empty).
+
+## Running
+
+From the repo root:
+
+```sh
+cargo run
+```
+
+Or install the binary and run it from anywhere:
+
+```sh
+cargo install --path .
+learn-rust
+```
+
+The app finds its content root in this order:
+
+- `--root <path>` (a global flag, accepted before or after a subcommand)
+- the `LEARN_RUST_ROOT` environment variable
+- the nearest ancestor directory of the current directory that contains a `sections/` directory
+
+If none of these point at a directory with `sections/`, the app exits with an error telling you to pass `--root` or set `LEARN_RUST_ROOT`.
+
+## CLI
+
+With no subcommand, `learn-rust` launches the terminal UI.
+
+### `learn-rust list [--json]`
+
+Lists every section and problem with its difficulty, mode, optional time estimate, and your progress marker (`[x]` passed, `[~]` attempted, `[ ]` todo). With `--json` it prints machine-readable JSON instead: sections with `id`, `title`, `description`, and problems with `id`, `key`, `title`, `difficulty`, `mode`, `minutes`, `status`, `attempts`, and `last_run`.
+
+### `learn-rust run <section/problem> [--submit]`
+
+Runs one problem. The target is `<section-id>/<problem-id>`; a bare problem id also works when it is unambiguous. If the solution file does not exist yet, it is created from the problem's `starter.rs` first (and that creation is printed). Compiler warnings and errors are shown verbatim.
+
+`--submit` includes hidden tests: the harness is compiled with `--cfg hidden`, so tests guarded by `#[cfg(hidden)]` run too. A normal run skips them.
+
+Exit codes for `run`:
+
+- `0` — the problem passed (for `mode = "compile"`, the solution compiled)
+- `1` — tests failed, or the test binary timed out after 5 seconds and was killed
+- `2` — compilation failed (rustc's stderr is printed verbatim), or a usage/content error such as an unknown problem
+
+### `learn-rust verify`
+
+Checks every problem against its `reference.rs` and `starter.rs` (see "Content format" below), prints one `ok`/`FAIL` line per problem plus a summary such as `90 problems checked, 0 failed`, and exits `1` if any problem fails.
+
+## TUI
+
+The home screen is a problem tree grouped by section on the left (with per-section solved counts and an overall solved bar) and a preview of the selected problem on the right — title, difficulty, status, attempts, and the statement. The problem screen shows the statement (with hints you reveal one at a time) on the left, your read-only solution code on top right, and run output on the bottom right in `tests` / `compiler` / `stdout` tabs. Code is edited in `$EDITOR` with `e`; runs happen on a worker thread so the UI stays responsive.
+
+Press `?` anywhere for the in-app keybinding overlay (`?` or `Esc` closes it).
+
+Everywhere:
+
+- `q` or `Ctrl-C` — quit
+- `?` — toggle the help overlay
+- `Esc` — close help, clear the home filter, or go back (problem screen)
+
+Home screen:
+
+- `j` / `k` or `↑` / `↓` — move in the focused pane (tree selection, or preview scroll after `Tab`)
+- `Tab` / `Shift-Tab` — switch focus between the tree and the preview
+- `h` / `←` — collapse the selected section
+- `l` / `→` — expand the selected section
+- `Enter` — open the selected problem (on a section row, toggles expand/collapse)
+- `e` — open the previewed problem and edit it in `$EDITOR`
+- `r` — open the previewed problem and run its visible tests
+- `g` / `G` — jump to the top / bottom of the focused pane
+- `/` — filter problems by section or problem title/id (see below)
+
+Filter (`/` on the home screen): typing narrows the tree to matching problems, `↑`/`↓` move within the results, `Backspace` deletes, `Enter` confirms and keeps the filter, and `Esc` cancels and clears it. With a confirmed filter active, `Esc` on the home screen clears it.
+
+Problem screen:
+
+- `Esc` — back to the home screen
+- `Tab` / `Shift-Tab` — cycle pane focus: statement → code → output (and back)
+- `j` / `k` or `↑` / `↓` — scroll the focused pane by one line
+- `g` / `G` — jump to the top / bottom of the focused pane
+- `←` / `→` — scroll the focused code or output pane horizontally, 4 columns per press, clamped so the longest line can just reach the pane edge; no effect when the statement pane is focused
+- `h` — reveal the next hint
+- `e` — edit the solution in `$EDITOR` (the code pane itself is read-only; the file is reloaded afterwards)
+- `r` — run the visible tests
+- `s` — submit: run including hidden tests (`--cfg hidden`)
+- `n` / `N` — next / previous problem
+- `R` — reset the solution to the starter code, after confirmation (`y`/`Y`/`Enter` confirm, `n`/`N`/`Esc` cancel)
+
+Output pane (problem screen):
+
+- `1` — `tests` tab
+- `2` — `compiler` tab (rustc's stderr, verbatim)
+- `3` — `stdout` tab
+- `t` — cycle through the three tabs
+
+Switching tabs resets the output pane's horizontal scroll. A compile failure automatically selects the `compiler` tab.
+
+## How a solution is checked
+
+Your answer for a problem lives at `solutions/<section-id>/<problem-id>.rs` under the content root. Opening a problem in the TUI or running it from the CLI creates that file from the problem's `starter.rs` the first time.
+
+Each run generates a small harness at `.learn-rust/tmp/<section-id>-<problem-id>/harness.rs` containing two `include!` lines — your solution file and the problem's `tests.rs` (when present) — with absolute paths, so tests call your items by their plain names. The harness is compiled with:
+
+```sh
+rustc --edition 2021 --test --color never
+```
+
+plus `--cfg hidden` for a submit run. The resulting test binary is run single-threaded (`--test-threads=1`) with a **5 second timeout**; if it overruns, it is killed and the run counts as failed. Compiler stderr is never reformatted or truncated — for compile-mode problems, the borrow-checker diagnostics are the lesson.
+
+Progress is stored in `.learn-rust/progress.json` (format version 1): per problem, a status of `todo`, `attempted`, or `passed`, an attempt count, and the last-run timestamp (RFC 3339, UTC). `passed` is sticky — a later failing run does not downgrade it.
+
+## Content format
+
+Content lives under `sections/`, ordered by the `NN-` directory prefixes:
+
+```text
+sections/
+  01-basics/
+    section.toml
+    01-make-it-mutable/
+      problem.toml
+      problem.md
+      starter.rs
+      tests.rs
+      reference.rs
+      hints.md
+```
+
+- `section.toml` — `id`, `title`, and `description` for the section. The `id` is the directory name without the `NN-` prefix.
+- `problem.toml` — `id`, `title`, `difficulty` (`easy`, `medium`, or `hard`), `mode` (below), and an optional `minutes` estimate.
+- `problem.md` — the problem statement, rendered in the TUI (an absent file means an empty statement).
+- `starter.rs` — the starting code. Copied to `solutions/<section-id>/<problem-id>.rs` on first open/run, and used to reset a solution (`R` in the TUI).
+- `tests.rs` — the tests compiled together with your solution. Optional in general (compile-mode problems may omit it); every problem in the current curriculum ships one.
+- `reference.rs` — a known-good solution. `learn-rust verify` runs every problem against it.
+- `hints.md` — optional. Split into individual hints on `## ` headings; the TUI reveals them one at a time with `h`.
+
+`mode` in `problem.toml`:
+
+- `mode = "test"` (the default when omitted) — the solution is compiled together with `tests.rs`; it passes only if compilation succeeds and every test passes. Of the 90 current problems, 84 are test mode.
+- `mode = "compile"` — only compilation matters: the solution passes if it compiles, regardless of test outcomes. These are usually problems where the starter contains a borrow-checker/lifetime error you must fix. 6 current problems use this mode.
+
+`learn-rust verify` enforces, for every problem: `reference.rs` compiles and (in test mode) passes all tests; in test mode `starter.rs` compiles but does not pass every test; in compile mode `starter.rs` fails to compile.
+
+## Curriculum
+
+90 problems in 15 sections (84 test mode, 6 compile mode):
+
+- Basics — 7 problems
+- Ownership — 6 problems
+- Borrowing — 6 problems
+- Slices and Arrays — 6 problems
+- Structs & Methods — 6 problems
+- Enums & Pattern Matching — 6 problems
+- Option & Result — 6 problems
+- String & &str — 6 problems
+- HashMaps & HashSets — 6 problems
+- Iterators & Closures — 7 problems
+- Stacks & Queues — 6 problems
+- Traits & Generics — 6 problems
+- Lifetimes — 5 problems
+- Error Handling — 5 problems
+- Easy Algorithms — 6 problems
+
+## Design mockups
+
+`design/` holds the approved static HTML mockups the TUI was built from (`index.html`, `01-home.html`, `02-problem.html`, `03-compile-error.html`, `04-help.html`, plus `style.css`). No build step — open `design/index.html` in a browser.

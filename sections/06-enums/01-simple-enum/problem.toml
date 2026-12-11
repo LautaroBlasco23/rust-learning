@@ -1,0 +1,5 @@
+id = "simple-enum"
+title = "A simple enum and match"
+difficulty = "easy"
+mode = "test"
+minutes = 5

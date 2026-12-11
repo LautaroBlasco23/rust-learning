@@ -1,0 +1,5 @@
+id = "lifetime-in-method"
+title = "Lifetimes in impl blocks"
+difficulty = "easy"
+mode = "test"
+minutes = 6

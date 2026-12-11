@@ -1,0 +1,5 @@
+id = "mutable-borrow"
+title = "Mutable borrow"
+difficulty = "easy"
+mode = "test"
+minutes = 5

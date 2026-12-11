@@ -1,0 +1,5 @@
+id = "queue-via-two-stacks"
+title = "Queue via two stacks"
+difficulty = "medium"
+mode = "test"
+minutes = 12
