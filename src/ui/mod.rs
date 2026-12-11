@@ -2,8 +2,9 @@
 //!
 //! Two main screens (home problem list and problem workspace) plus a
 //! help overlay, matching the approved HTML mockups in `design/`.
-//! Runs happen on a worker thread so the UI stays responsive; `$EDITOR`
-//! is launched by temporarily handing the terminal back.
+//! Runs happen on a worker thread so the UI stays responsive; the
+//! editor (`nvim`, falling back to `nano`) is launched by temporarily
+//! handing the terminal back.
 
 use crate::content::{Content, Difficulty, Problem, ProblemMode};
 use crate::highlight;
@@ -24,6 +25,7 @@ use ratatui::{
     Frame, Terminal,
 };
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::io::{self, Stdout};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -1976,7 +1978,7 @@ impl App {
             (&["Left", "Right"], "scroll pane"),
         ];
         let prob: [(&[&str], &str); 8] = [
-            (&["e"], "edit in $EDITOR"),
+            (&["e"], "edit in nvim"),
             (&["r"], "run visible tests"),
             (&["s"], "submit all tests"),
             (&["h"], "reveal next hint"),
@@ -2201,9 +2203,63 @@ fn event_loop(terminal: &mut Terminal<CrosstermBackend<Stdout>>, app: &mut App) 
     Ok(())
 }
 
+/// Error shown when neither `nvim` nor `nano` is on `PATH`.
+const NO_EDITOR_ERROR: &str = "no editor found on PATH: install nvim or nano to edit solutions";
+
+/// Whether `path` is a regular file that can be executed (on Unix, at
+/// least one execute permission bit must be set).
+fn is_executable_file(path: &Path) -> bool {
+    let Ok(metadata) = std::fs::metadata(path) else {
+        return false;
+    };
+    if !metadata.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
+}
+
+/// Find an executable named `name` in the `PATH`-style `path`, returning
+/// the first match.
+pub fn find_in_path(name: &str, path: &OsStr) -> Option<PathBuf> {
+    std::env::split_paths(path).find_map(|dir| {
+        let candidate = dir.join(name);
+        is_executable_file(&candidate).then_some(candidate)
+    })
+}
+
+/// The editor to use for a given `PATH`: `nvim` if present, else `nano`,
+/// else an error. `$EDITOR` is intentionally ignored.
+pub fn select_editor(path: &OsStr) -> Result<PathBuf, String> {
+    find_in_path("nvim", path)
+        .or_else(|| find_in_path("nano", path))
+        .ok_or_else(|| NO_EDITOR_ERROR.to_string())
+}
+
+fn editor_from_env() -> Result<PathBuf, String> {
+    match std::env::var_os("PATH") {
+        Some(path) => select_editor(&path),
+        None => Err(NO_EDITOR_ERROR.to_string()),
+    }
+}
+
 fn run_editor(terminal: &mut Terminal<CrosstermBackend<Stdout>>, app: &mut App) -> io::Result<()> {
     let Some(path) = app.editor_target() else {
         return Ok(());
+    };
+    let editor = match editor_from_env() {
+        Ok(editor) => editor,
+        Err(e) => {
+            app.after_editor(Some(e));
+            return Ok(());
+        }
     };
     let _ = disable_raw_mode();
     let _ = execute!(
@@ -2211,25 +2267,99 @@ fn run_editor(terminal: &mut Terminal<CrosstermBackend<Stdout>>, app: &mut App) 
         LeaveAlternateScreen,
         crossterm::cursor::Show
     );
-    let editor = std::env::var("EDITOR")
-        .ok()
-        .map(|v| v.trim().to_string())
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| "nvim".to_string());
-    let mut parts = editor.split_whitespace();
-    let program = parts.next().unwrap_or("nvim");
-    let extra: Vec<&str> = parts.collect();
-    let status = std::process::Command::new(program)
-        .args(&extra)
-        .arg(&path)
-        .status();
+    let status = std::process::Command::new(&editor).arg(&path).status();
     let spawn_error = match status {
         Ok(_) => None,
-        Err(e) => Some(format!("could not launch $EDITOR ({program}): {e}")),
+        Err(e) => Some(format!("could not launch editor ({}): {e}", editor.display())),
     };
     enable_raw_mode()?;
     execute!(terminal.backend_mut(), EnterAlternateScreen)?;
     let _ = terminal.hide_cursor();
     app.after_editor(spawn_error);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "learn-rust-editor-test-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn make_file(dir: &Path, name: &str, executable: bool) -> PathBuf {
+        let path = dir.join(name);
+        std::fs::write(&path, b"fake\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = if executable { 0o755 } else { 0o644 };
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+        let _ = executable;
+        path
+    }
+
+    #[test]
+    fn find_in_path_finds_executable_and_skips_non_executable() {
+        let dir = temp_dir("find");
+        #[cfg(unix)]
+        {
+            // A non-executable file must not be picked up.
+            make_file(&dir, "nvim", false);
+            let path = std::env::join_paths([&dir]).unwrap();
+            assert_eq!(find_in_path("nvim", &path), None);
+
+            let exe = make_file(&dir, "nvim", true);
+            assert_eq!(find_in_path("nvim", &path), Some(exe.clone()));
+
+            // First matching directory on PATH wins.
+            let other = temp_dir("find-other");
+            let other_exe = make_file(&other, "nvim", true);
+            let joined = std::env::join_paths([&other, &dir]).unwrap();
+            assert_eq!(find_in_path("nvim", &joined), Some(other_exe));
+            let _ = std::fs::remove_dir_all(&other);
+            assert_eq!(exe.file_name().unwrap(), "nvim");
+        }
+        #[cfg(not(unix))]
+        {
+            let exe = make_file(&dir, "nvim", true);
+            let path = std::env::join_paths([&dir]).unwrap();
+            assert_eq!(find_in_path("nvim", &path), Some(exe));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn select_editor_prefers_nvim_then_falls_back_to_nano() {
+        let dir = temp_dir("select");
+        let nano = make_file(&dir, "nano", true);
+        let path = std::env::join_paths([&dir]).unwrap();
+        assert_eq!(select_editor(&path).unwrap(), nano);
+
+        let nvim = make_file(&dir, "nvim", true);
+        assert_eq!(select_editor(&path).unwrap(), nvim);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn select_editor_errors_when_neither_editor_exists() {
+        let dir = temp_dir("none");
+        let path = std::env::join_paths([&dir]).unwrap();
+        let err = select_editor(&path).unwrap_err();
+        assert!(err.contains("nvim"), "{err}");
+        assert!(err.contains("nano"), "{err}");
+
+        // Empty PATH also yields an error, not a bogus match.
+        assert!(select_editor(OsStr::new("")).is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

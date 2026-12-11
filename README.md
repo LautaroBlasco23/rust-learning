@@ -6,7 +6,7 @@
 
 - A Rust toolchain (`cargo` and `rustc` on `PATH`). The app shells out to `rustc` to compile and run every solution, so `rustc` must stay available at run time.
 - A terminal for the TUI.
-- `$EDITOR` for editing solutions from inside the TUI (falls back to `nvim` when `EDITOR` is unset or empty).
+- `nvim` for editing solutions from inside the TUI (falls back to `nano` when `nvim` is not on `PATH`; `$EDITOR` is ignored).
 
 ## Running
 
@@ -57,7 +57,7 @@ Checks every problem against its `reference.rs` and `starter.rs` (see "Content f
 
 ## TUI
 
-The home screen is a problem tree grouped by section on the left (with per-section solved counts and an overall solved bar) and a preview of the selected problem on the right — title, difficulty, status, attempts, and the statement. The problem screen shows the statement (with hints you reveal one at a time) on the left, your read-only solution code on top right, and run output on the bottom right in `tests` / `compiler` / `stdout` tabs. Code is edited in `$EDITOR` with `e`; runs happen on a worker thread so the UI stays responsive.
+The home screen is a problem tree grouped by section on the left (with per-section solved counts and an overall solved bar) and a preview of the selected problem on the right — title, difficulty, status, attempts, and the statement. The problem screen shows the statement (with hints you reveal one at a time) on the left, your read-only solution code on top right, and run output on the bottom right in `tests` / `compiler` / `stdout` tabs. Code is edited in `nvim` (falling back to `nano` when `nvim` is not on `PATH`; `$EDITOR` is ignored) with `e`; runs happen on a worker thread so the UI stays responsive.
 
 Press `?` anywhere for the in-app keybinding overlay (`?` or `Esc` closes it).
 
@@ -74,7 +74,7 @@ Home screen:
 - `h` / `←` — collapse the selected section
 - `l` / `→` — expand the selected section
 - `Enter` — open the selected problem (on a section row, toggles expand/collapse)
-- `e` — open the previewed problem and edit it in `$EDITOR`
+- `e` — open the previewed problem and edit it in `nvim` (or `nano` if `nvim` is not on `PATH`)
 - `r` — open the previewed problem and run its visible tests
 - `g` / `G` — jump to the top / bottom of the focused pane
 - `/` — filter problems by section or problem title/id (see below)
@@ -89,7 +89,7 @@ Problem screen:
 - `g` / `G` — jump to the top / bottom of the focused pane
 - `←` / `→` — scroll the focused code or output pane horizontally, 4 columns per press, clamped so the longest line can just reach the pane edge; no effect when the statement pane is focused
 - `h` — reveal the next hint
-- `e` — edit the solution in `$EDITOR` (the code pane itself is read-only; the file is reloaded afterwards)
+- `e` — edit the solution in `nvim` (or `nano` if `nvim` is not on `PATH`; the code pane itself is read-only, and the file is reloaded afterwards)
 - `r` — run the visible tests
 - `s` — submit: run including hidden tests (`--cfg hidden`)
 - `n` / `N` — next / previous problem
