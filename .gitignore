@@ -1,2 +1,4 @@
 target/
 .learn-rust/
+solutions/*
+!solutions/.gitkeep
