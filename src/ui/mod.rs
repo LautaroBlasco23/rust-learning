@@ -133,6 +133,7 @@ fn relative_path(root: &Path, path: &Path) -> String {
 enum Screen {
     Home,
     Problem,
+    Guide,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -254,6 +255,15 @@ impl ProblemView {
     }
 }
 
+struct GuideView {
+    track_idx: usize,
+    section_idx: usize,
+    scroll: u16,
+    max: u16,
+    viewport: u16,
+    return_to: Screen,
+}
+
 /// The whole TUI state. Pure enough to drive with a `TestBackend`.
 pub struct App {
     content: Content,
@@ -266,6 +276,7 @@ pub struct App {
     home_focus: HomeFocus,
     preview_scroll: u16,
     preview_max: u16,
+    preview_viewport: u16,
     filter_query: String,
     filter_active: bool,
     show_help: bool,
@@ -273,6 +284,7 @@ pub struct App {
     should_quit: bool,
     pending_edit: bool,
     problem: Option<ProblemView>,
+    guide: Option<GuideView>,
     run_rx: Option<Receiver<RunMessage>>,
     running: bool,
     message: Option<String>,
@@ -302,6 +314,7 @@ impl App {
             home_focus: HomeFocus::Tree,
             preview_scroll: 0,
             preview_max: 0,
+            preview_viewport: 0,
             filter_query: String::new(),
             filter_active: false,
             show_help: false,
@@ -309,6 +322,7 @@ impl App {
             should_quit: false,
             pending_edit: false,
             problem: None,
+            guide: None,
             run_rx: None,
             running: false,
             message: None,
@@ -592,6 +606,47 @@ impl App {
         self.home_focus = HomeFocus::Tree;
     }
 
+    /// Open the guide of the section at `(track_idx, section_idx)`.
+    fn open_guide(&mut self, track_idx: usize, section_idx: usize) {
+        if self
+            .content
+            .tracks
+            .get(track_idx)
+            .and_then(|t| t.sections.get(section_idx))
+            .is_none()
+        {
+            return;
+        }
+        let return_to = match self.guide.as_ref() {
+            Some(g) if self.screen == Screen::Guide => g.return_to,
+            _ => self.screen,
+        };
+        self.guide = Some(GuideView {
+            track_idx,
+            section_idx,
+            scroll: 0,
+            max: 0,
+            viewport: 0,
+            return_to,
+        });
+        self.screen = Screen::Guide;
+        self.show_help = false;
+    }
+
+    /// Close the guide and return to the screen it was opened from.
+    fn close_guide(&mut self) {
+        let return_to = self
+            .guide
+            .take()
+            .map(|g| g.return_to)
+            .unwrap_or(Screen::Home);
+        self.screen = match return_to {
+            Screen::Guide => Screen::Home,
+            Screen::Problem if self.problem.is_none() => Screen::Home,
+            other => other,
+        };
+    }
+
     fn step_problem(&mut self, delta: i32) {
         let Some(view) = &self.problem else { return };
         let flat = self.flat_problems();
@@ -865,6 +920,49 @@ impl App {
         match self.screen {
             Screen::Home => self.handle_home_key(key),
             Screen::Problem => self.handle_problem_key(key),
+            Screen::Guide => self.handle_guide_key(key),
+        }
+    }
+
+    fn handle_guide_key(&mut self, key: KeyEvent) {
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            match key.code {
+                KeyCode::Char('d') => {
+                    self.scroll_guide(true);
+                    return;
+                }
+                KeyCode::Char('u') => {
+                    self.scroll_guide(false);
+                    return;
+                }
+                _ => {}
+            }
+        }
+        match key.code {
+            KeyCode::Char('q') => self.request_quit(),
+            KeyCode::Char('?') => self.show_help = true,
+            KeyCode::Esc => self.close_guide(),
+            KeyCode::Down | KeyCode::Char('j') => {
+                if let Some(g) = &mut self.guide {
+                    g.scroll = g.scroll.saturating_add(1);
+                }
+            }
+            KeyCode::Up | KeyCode::Char('k') => {
+                if let Some(g) = &mut self.guide {
+                    g.scroll = g.scroll.saturating_sub(1);
+                }
+            }
+            KeyCode::Char('g') => {
+                if let Some(g) = &mut self.guide {
+                    g.scroll = 0;
+                }
+            }
+            KeyCode::Char('G') => {
+                if let Some(g) = &mut self.guide {
+                    g.scroll = g.max;
+                }
+            }
+            _ => {}
         }
     }
 
@@ -959,6 +1057,21 @@ impl App {
     }
 
     fn handle_home_key(&mut self, key: KeyEvent) {
+        // Ctrl-D / Ctrl-U scroll the right preview pane by half a page,
+        // even while the tree has focus, so the guide can be read in place.
+        if key.modifiers.contains(KeyModifiers::CONTROL) {
+            match key.code {
+                KeyCode::Char('d') => {
+                    self.scroll_preview(true);
+                    return;
+                }
+                KeyCode::Char('u') => {
+                    self.scroll_preview(false);
+                    return;
+                }
+                _ => {}
+            }
+        }
         match key.code {
             KeyCode::Char('q') => self.request_quit(),
             KeyCode::Char('?') => self.show_help = true,
@@ -1012,19 +1125,53 @@ impl App {
             KeyCode::Enter => {
                 self.open_selected();
             }
+            KeyCode::Char('d') => {
+                if let Some(Row::Section(ti, si) | Row::Problem(ti, si, _)) =
+                    self.selected_row()
+                {
+                    self.open_guide(ti, si);
+                }
+            }
             KeyCode::Char('e') => {
-                if let Some((ti, si, pi, _)) = self.preview_problem() {
-                    self.open_problem_at(ti, si, pi);
-                    self.pending_edit = true;
+                if !matches!(self.selected_row(), Some(Row::Section(_, _))) {
+                    if let Some((ti, si, pi, _)) = self.preview_problem() {
+                        self.open_problem_at(ti, si, pi);
+                        self.pending_edit = true;
+                    }
                 }
             }
             KeyCode::Char('r') => {
-                if let Some((ti, si, pi, _)) = self.preview_problem() {
-                    self.open_problem_at(ti, si, pi);
-                    self.start_run(false);
+                if !matches!(self.selected_row(), Some(Row::Section(_, _))) {
+                    if let Some((ti, si, pi, _)) = self.preview_problem() {
+                        self.open_problem_at(ti, si, pi);
+                        self.start_run(false);
+                    }
                 }
             }
             _ => {}
+        }
+    }
+
+    fn scroll_preview(&mut self, down: bool) {
+        let step = (self.preview_viewport / 2).max(1);
+        if down {
+            self.preview_scroll = self
+                .preview_scroll
+                .saturating_add(step)
+                .min(self.preview_max);
+        } else {
+            self.preview_scroll = self.preview_scroll.saturating_sub(step);
+        }
+    }
+
+    fn scroll_guide(&mut self, down: bool) {
+        if let Some(g) = &mut self.guide {
+            let step = (g.viewport / 2).max(1);
+            if down {
+                g.scroll = g.scroll.saturating_add(step).min(g.max);
+            } else {
+                g.scroll = g.scroll.saturating_sub(step);
+            }
         }
     }
 
@@ -1155,6 +1302,12 @@ impl App {
             }
             KeyCode::Char('r') => self.start_run(false),
             KeyCode::Char('s') => self.start_run(true),
+            KeyCode::Char('d') => {
+                if let Some((ti, si)) = self.problem.as_ref().map(|v| (v.track_idx, v.section_idx))
+                {
+                    self.open_guide(ti, si);
+                }
+            }
             KeyCode::Char('n') => {
                 if !self.running {
                     self.step_problem(1);
@@ -1226,6 +1379,11 @@ impl App {
                 self.draw_problem_top(frame, chunks[0]);
                 self.draw_problem(frame, chunks[1]);
                 self.draw_problem_footer(frame, chunks[2]);
+            }
+            Screen::Guide => {
+                self.draw_guide_top(frame, chunks[0]);
+                self.draw_guide(frame, chunks[1]);
+                self.draw_guide_footer(frame, chunks[2]);
             }
         }
         if self.show_help {
@@ -1334,6 +1492,8 @@ impl App {
                 ("j/k", "move"),
                 ("h/l", "fold"),
                 ("Enter", "open"),
+                ("d", "guide"),
+                ("Ctrl+D", "scroll"),
                 ("/", "filter"),
                 ("?", "help"),
                 ("q", "quit"),
@@ -1510,56 +1670,91 @@ impl App {
         let block = pane_block("PREVIEW", focused);
         let inner = block.inner(area);
         let mut lines: Vec<Line<'static>> = Vec::new();
-        match self.preview_problem() {
-            Some((ti, si, _pi, problem)) => {
+        match self.selected_row() {
+            Some(Row::Section(ti, si)) => {
                 let section = self.content.tracks[ti].sections[si].clone();
-                let problem = problem.clone();
-                let status = self.progress.status(&problem.key());
-                let attempts = self.attempts(&problem.key());
                 lines.push(Line::from(vec![
                     Span::styled(
-                        problem.title.clone(),
+                        section.title.clone(),
                         Style::default().fg(TEXT).add_modifier(Modifier::BOLD),
                     ),
                     Span::raw("  "),
                     Span::styled(
-                        format!(" {} ", problem.difficulty),
-                        Style::default()
-                            .fg(difficulty_color(problem.difficulty))
-                            .bg(PANE_ALT),
+                        " GUIDE ",
+                        Style::default().fg(ACCENT).bg(PANE_ALT),
                     ),
                 ]));
-                let mut meta_parts: Vec<String> = vec![section.id.clone()];
-                if let Some(m) = problem.minutes {
-                    meta_parts.push(format!("{m} min"));
+                if !section.description.is_empty() {
+                    lines.push(Line::from(Span::styled(section.description.clone(), muted())));
                 }
-                meta_parts.push(format!("status: {status}"));
-                meta_parts.push(format!("{attempts} attempts"));
-                lines.push(Line::from(Span::styled(meta_parts.join(" · "), muted())));
                 lines.push(Line::from(""));
-                lines.extend(
-                    markdown::render_problem_statement(&problem.statement, &problem.title).lines,
-                );
-                lines.push(Line::from(""));
-                let rel = relative_path(
-                    &self.content.root,
-                    &problem.solution_path(&self.content.root),
-                );
-                lines.push(Line::from(vec![
-                    Span::styled("Your solution: ", muted()),
-                    Span::styled(rel, fg(BLUE)),
-                ]));
+                if section.has_guide() {
+                    lines.extend(
+                        markdown::render_problem_statement(&section.guide, &section.title).lines,
+                    );
+                } else {
+                    lines.push(Line::from(Span::styled(
+                        "No guide yet for this section.",
+                        muted(),
+                    )));
+                }
                 lines.push(Line::from(""));
                 let mut actions: Vec<Span<'static>> = Vec::new();
-                actions.extend(hint_spans("Enter", "open"));
-                actions.extend(hint_spans("e", "edit"));
-                // last hint has no trailing label padding requirement; keep consistent
-                actions.extend(hint_spans("r", "run"));
+                actions.extend(hint_spans("d", "open guide"));
                 lines.push(Line::from(actions));
             }
-            None => {
-                lines.push(Line::from(Span::styled("No problems found.", muted())));
-            }
+            _ => match self.preview_problem() {
+                Some((ti, si, _pi, problem)) => {
+                    let section = self.content.tracks[ti].sections[si].clone();
+                    let problem = problem.clone();
+                    let status = self.progress.status(&problem.key());
+                    let attempts = self.attempts(&problem.key());
+                    lines.push(Line::from(vec![
+                        Span::styled(
+                            problem.title.clone(),
+                            Style::default().fg(TEXT).add_modifier(Modifier::BOLD),
+                        ),
+                        Span::raw("  "),
+                        Span::styled(
+                            format!(" {} ", problem.difficulty),
+                            Style::default()
+                                .fg(difficulty_color(problem.difficulty))
+                                .bg(PANE_ALT),
+                        ),
+                    ]));
+                    let mut meta_parts: Vec<String> = vec![section.id.clone()];
+                    if let Some(m) = problem.minutes {
+                        meta_parts.push(format!("{m} min"));
+                    }
+                    meta_parts.push(format!("status: {status}"));
+                    meta_parts.push(format!("{attempts} attempts"));
+                    lines.push(Line::from(Span::styled(meta_parts.join(" · "), muted())));
+                    lines.push(Line::from(""));
+                    lines.extend(
+                        markdown::render_problem_statement(&problem.statement, &problem.title)
+                            .lines,
+                    );
+                    lines.push(Line::from(""));
+                    let rel = relative_path(
+                        &self.content.root,
+                        &problem.solution_path(&self.content.root),
+                    );
+                    lines.push(Line::from(vec![
+                        Span::styled("Your solution: ", muted()),
+                        Span::styled(rel, fg(BLUE)),
+                    ]));
+                    lines.push(Line::from(""));
+                    let mut actions: Vec<Span<'static>> = Vec::new();
+                    actions.extend(hint_spans("Enter", "open"));
+                    actions.extend(hint_spans("e", "edit"));
+                    // last hint has no trailing label padding requirement; keep consistent
+                    actions.extend(hint_spans("r", "run"));
+                    lines.push(Line::from(actions));
+                }
+                None => {
+                    lines.push(Line::from(Span::styled("No problems found.", muted())));
+                }
+            },
         }
         let total = wrapped_line_count(&lines, inner.width.max(1));
         let text = Text::from(lines);
@@ -1567,6 +1762,7 @@ impl App {
             .block(block)
             .wrap(Wrap { trim: false })
             .scroll((self.preview_scroll, 0));
+        self.preview_viewport = inner.height;
         self.preview_max = total
             .saturating_sub(inner.height as usize)
             .min(u16::MAX as usize) as u16;
@@ -1575,6 +1771,88 @@ impl App {
         }
         let para = para.scroll((self.preview_scroll, 0));
         frame.render_widget(para, area);
+    }
+
+    // ----------------------------------------------------------- guide draw
+
+    fn draw_guide_top(&self, frame: &mut Frame, area: Rect) {
+        let Some(g) = &self.guide else {
+            frame.render_widget(Paragraph::new("").block(bar_block(Borders::BOTTOM)), area);
+            return;
+        };
+        let section = &self.content.tracks[g.track_idx].sections[g.section_idx];
+        let crumbs = Line::from(vec![
+            Span::styled(section.id.clone(), muted()),
+            Span::styled(" > ", fg(ACCENT)),
+            Span::styled(
+                "guide",
+                Style::default().fg(TEXT).add_modifier(Modifier::BOLD),
+            ),
+        ]);
+        frame.render_widget(
+            Paragraph::new(crumbs).block(bar_block(Borders::BOTTOM)),
+            area,
+        );
+    }
+
+    fn draw_guide(&mut self, frame: &mut Frame, area: Rect) {
+        let Some(g) = &self.guide else {
+            frame.render_widget(pane_block("GUIDE", true), area);
+            return;
+        };
+        let section = self.content.tracks[g.track_idx].sections[g.section_idx].clone();
+        let block = pane_block("GUIDE", true);
+        let inner = block.inner(area);
+        let mut lines: Vec<Line<'static>> = Vec::new();
+        lines.push(Line::from(Span::styled(
+            section.title.clone(),
+            Style::default().fg(TEXT).add_modifier(Modifier::BOLD),
+        )));
+        if !section.description.is_empty() {
+            lines.push(Line::from(Span::styled(section.description.clone(), muted())));
+        }
+        lines.push(Line::from(""));
+        if section.has_guide() {
+            lines.extend(
+                markdown::render_problem_statement(&section.guide, &section.title).lines,
+            );
+        } else {
+            lines.push(Line::from(Span::styled(
+                "No guide yet for this section.",
+                muted(),
+            )));
+        }
+        let total = wrapped_line_count(&lines, inner.width.max(1));
+        let max = total
+            .saturating_sub(inner.height as usize)
+            .min(u16::MAX as usize) as u16;
+        let scroll = if let Some(g) = &mut self.guide {
+            g.viewport = inner.height;
+            g.max = max;
+            if g.scroll > g.max {
+                g.scroll = g.max;
+            }
+            g.scroll
+        } else {
+            0
+        };
+        let para = Paragraph::new(Text::from(lines))
+            .block(block)
+            .wrap(Wrap { trim: false })
+            .scroll((scroll, 0));
+        frame.render_widget(para, area);
+    }
+
+    fn draw_guide_footer(&self, frame: &mut Frame, area: Rect) {
+        let left = footer_line(&[
+            ("j/k", "scroll"),
+            ("Ctrl+D", "half page"),
+            ("g/G", "top/bottom"),
+            ("Esc", "back"),
+            ("?", "help"),
+            ("q", "quit"),
+        ]);
+        draw_footer(frame, area, left, Line::from(""));
     }
 
     // --------------------------------------------------------- problem draw
@@ -1671,6 +1949,7 @@ impl App {
                 ("r", "run"),
                 ("s", "submit"),
                 ("h", "hint"),
+                ("d", "guide"),
                 ("Tab", "pane"),
                 ("n", "next"),
                 ("Esc", "back"),
@@ -1686,6 +1965,7 @@ impl App {
                 ("r", "run"),
                 ("s", "submit"),
                 ("h", "hint"),
+                ("d", "guide"),
                 ("Tab", "pane"),
                 ("n", "next"),
                 ("Esc", "back"),
@@ -2072,7 +2352,7 @@ impl App {
             }
         }
         let width = ((area.width as u32 * 70) / 100).clamp(20, 84);
-        let height = if width >= 50 { 13 } else { 21 };
+        let height = if width >= 50 { 13 } else { 23 };
         let width = width.min(area.width as u32) as u16;
         let height = height.min(area.height as u32) as u16;
         let x = area.x + area.width.saturating_sub(width) / 2;
@@ -2099,8 +2379,8 @@ impl App {
             .constraints([Constraint::Min(0), Constraint::Length(1)])
             .split(inner);
 
-        let nav: [(&[&str], &str); 8] = [
-            (&["j", "k"], "move"),
+        let nav: [(&[&str], &str); 9] = [
+            (&["j/k", "Ctrl+U/D"], "move / scroll"),
             (&["h", "l"], "collapse / expand"),
             (&["Enter"], "open problem"),
             (&["Tab"], "switch pane"),
@@ -2108,8 +2388,9 @@ impl App {
             (&["/"], "filter"),
             (&["Esc"], "back"),
             (&["Left", "Right"], "scroll pane"),
+            (&["d"], "section guide"),
         ];
-        let prob: [(&[&str], &str); 8] = [
+        let prob: [(&[&str], &str); 9] = [
             (&["e"], "edit in nvim"),
             (&["r"], "run visible tests"),
             (&["s"], "submit all tests"),
@@ -2118,6 +2399,7 @@ impl App {
             (&["R"], "reset solution to starter"),
             (&["q"], "quit"),
             (&["1/2/3", "t"], "output tabs"),
+            (&["?"], "help overlay"),
         ];
 
         let mut lines: Vec<Line<'static>> = Vec::new();

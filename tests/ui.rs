@@ -189,6 +189,7 @@ fn help_overlay_shows_keybindings() {
     assert!(screen.contains("NAVIGATION"), "{screen}");
     assert!(screen.contains("PROBLEM"), "{screen}");
     assert!(screen.contains("open problem"), "{screen}");
+    assert!(screen.contains("section guide"), "{screen}");
     assert!(screen.contains("run visible tests"), "{screen}");
     assert!(screen.contains("output tabs"), "{screen}");
     assert!(screen.contains("1/2/3"), "{screen}");
@@ -421,6 +422,182 @@ fn quit_modal_opens_over_help_overlay() {
     press(&mut app, KeyCode::Esc);
     let screen = render(&mut app);
     assert!(!screen.contains("KEYBINDINGS"), "{screen}");
+
+    cleanup(&root);
+}
+
+#[test]
+fn section_row_preview_shows_guide_and_d_opens_guide_page() {
+    let (mut app, root) = fixture_app("section-guide-preview");
+    press(&mut app, KeyCode::Up); // onto the Basics section row
+    let screen = render(&mut app);
+    assert!(screen.contains("GUIDE"), "{screen}");
+    assert!(
+        screen.contains("Variables, mutability and functions in Rust."),
+        "{screen}"
+    );
+    assert!(screen.contains("open guide"), "{screen}");
+    // It no longer previews the first problem's statement.
+    assert!(!screen.contains("sum of its two arguments"), "{screen}");
+
+    press(&mut app, KeyCode::Char('d'));
+    let screen = render(&mut app);
+    assert!(screen.contains("basics > guide"), "{screen}");
+    assert!(
+        screen.contains("Variables, mutability and functions in Rust."),
+        "{screen}"
+    );
+    assert!(screen.contains("let x = 1;"), "{screen}");
+    assert!(screen.contains("scroll"), "{screen}");
+    assert!(screen.contains("back"), "{screen}");
+
+    // Esc returns to the home screen with the section still selected.
+    press(&mut app, KeyCode::Esc);
+    let screen = render(&mut app);
+    assert!(screen.contains("PREVIEW"), "{screen}");
+    assert!(screen.contains("open guide"), "{screen}");
+
+    cleanup(&root);
+}
+
+#[test]
+fn guide_opens_from_problem_screen_and_returns_to_problem() {
+    let (mut app, root) = fixture_app("guide-from-problem");
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.current_problem_key().as_deref(), Some("basics/add"));
+
+    press(&mut app, KeyCode::Char('d'));
+    let screen = render(&mut app);
+    assert!(screen.contains("basics > guide"), "{screen}");
+    assert!(
+        screen.contains("Variables, mutability and functions in Rust."),
+        "{screen}"
+    );
+
+    press(&mut app, KeyCode::Esc);
+    let screen = render(&mut app);
+    assert_eq!(app.current_problem_key().as_deref(), Some("basics/add"));
+    assert!(screen.contains("PROBLEM"), "{screen}");
+    assert!(screen.contains("sum of its two"), "{screen}");
+
+    cleanup(&root);
+}
+
+#[test]
+fn section_without_guide_shows_placeholder() {
+    let (mut app, root) = fixture_app("guide-missing");
+    press(&mut app, KeyCode::Down); // from problem add to Control flow section
+    let screen = render(&mut app);
+    assert!(
+        screen.contains("No guide yet for this section."),
+        "{screen}"
+    );
+    assert!(!screen.contains("so that it compiles"), "{screen}");
+
+    press(&mut app, KeyCode::Char('d'));
+    let screen = render(&mut app);
+    assert!(screen.contains("control > guide"), "{screen}");
+    assert!(
+        screen.contains("No guide yet for this section."),
+        "{screen}"
+    );
+
+    press(&mut app, KeyCode::Esc);
+    let screen = render(&mut app);
+    assert!(screen.contains("PREVIEW"), "{screen}");
+
+    cleanup(&root);
+}
+
+#[test]
+fn guide_scrolls_with_j_k_and_jumps_with_g_G() {
+    let (_app, root) = fixture_app("guide-scroll");
+    let path = root.join("sections/01-fundamentals/01-basics/guide.md");
+    std::fs::write(
+        &path,
+        format!("# Basics\n\n{}\n\nENDMARKER\n", "filler line\n\n".repeat(80)),
+    )
+    .unwrap();
+    let content = Content::discover(&root).unwrap();
+    let mut app = App::new(content, Progress::default());
+
+    press(&mut app, KeyCode::Up); // onto the Basics section row
+    press(&mut app, KeyCode::Char('d'));
+    let screen = render(&mut app);
+    assert!(screen.contains("GUIDE"), "{screen}");
+    assert!(!screen.contains("ENDMARKER"), "{screen}");
+
+    press(&mut app, KeyCode::Char('G'));
+    let screen = render(&mut app);
+    assert!(screen.contains("ENDMARKER"), "{screen}");
+
+    // k scrolls up one wrapped line; g jumps back to the top.
+    press(&mut app, KeyCode::Char('k'));
+    press(&mut app, KeyCode::Char('g'));
+    let screen = render(&mut app);
+    assert!(!screen.contains("ENDMARKER"), "{screen}");
+
+    cleanup(&root);
+}
+
+#[test]
+fn ctrl_d_scrolls_section_guide_preview_without_opening_guide_page() {
+    let (_app, root) = fixture_app("guide-preview-ctrl-d");
+    let path = root.join("sections/01-fundamentals/01-basics/guide.md");
+    std::fs::write(
+        &path,
+        format!("# Basics\n\n{}\n\nENDMARKER\n", "filler line\n\n".repeat(40)),
+    )
+    .unwrap();
+    let content = Content::discover(&root).unwrap();
+    let mut app = App::new(content, Progress::default());
+
+    press(&mut app, KeyCode::Up); // onto the Basics section row
+    let screen = render(&mut app);
+    assert!(screen.contains("PREVIEW"), "{screen}");
+    assert!(!screen.contains("ENDMARKER"), "{screen}");
+    assert!(!screen.contains("basics > guide"), "{screen}");
+
+    app.handle_key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
+    let screen = render(&mut app);
+    // Scrolled the right preview in place instead of opening the guide page.
+    assert!(screen.contains("PREVIEW"), "{screen}");
+    assert!(!screen.contains("basics > guide"), "{screen}");
+    assert!(screen.contains("ENDMARKER"), "{screen}");
+
+    app.handle_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    let screen = render(&mut app);
+    assert!(!screen.contains("ENDMARKER"), "{screen}");
+
+    cleanup(&root);
+}
+
+#[test]
+fn ctrl_d_scrolls_full_guide_page_by_half_page() {
+    let (_app, root) = fixture_app("guide-page-ctrl-d");
+    let path = root.join("sections/01-fundamentals/01-basics/guide.md");
+    std::fs::write(
+        &path,
+        format!("# Basics\n\n{}\n\nENDMARKER\n", "filler line\n\n".repeat(40)),
+    )
+    .unwrap();
+    let content = Content::discover(&root).unwrap();
+    let mut app = App::new(content, Progress::default());
+
+    press(&mut app, KeyCode::Up);
+    press(&mut app, KeyCode::Char('d'));
+    let screen = render(&mut app);
+    assert!(screen.contains("basics > guide"), "{screen}");
+    assert!(!screen.contains("ENDMARKER"), "{screen}");
+
+    app.handle_key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
+    let screen = render(&mut app);
+    assert!(screen.contains("basics > guide"), "{screen}");
+    assert!(screen.contains("ENDMARKER"), "{screen}");
+
+    app.handle_key(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));
+    let screen = render(&mut app);
+    assert!(!screen.contains("ENDMARKER"), "{screen}");
 
     cleanup(&root);
 }
