@@ -39,6 +39,12 @@ fn discovers_sections_and_problems_in_order() {
         .collect();
     assert_eq!(text_ids, ["strings"]);
 
+    // Section guides are read from guide.md; a missing file is empty.
+    assert!(content.sections[0].has_guide());
+    assert!(content.sections[0].guide.contains("Variables, mutability"));
+    assert!(!content.sections[1].has_guide());
+    assert!(content.sections[1].guide.is_empty());
+
     let add = &content.sections[0].problems[0];
     assert_eq!(add.id, "add");
     assert_eq!(add.title, "Add two numbers");

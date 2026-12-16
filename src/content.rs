@@ -8,6 +8,7 @@
 //!     track.toml
 //!     01-basics/
 //!       section.toml
+//!       guide.md          (optional)
 //!       01-make-it-mutable/
 //!         problem.toml
 //!         problem.md
@@ -132,10 +133,19 @@ pub struct Section {
     pub title: String,
     /// One-line description from `section.toml`.
     pub description: String,
+    /// Contents of `guide.md` (empty when the file is absent).
+    pub guide: String,
     /// The section directory.
     pub dir: PathBuf,
     /// Problems in directory order.
     pub problems: Vec<Problem>,
+}
+
+impl Section {
+    /// Whether the section has a non-empty guide.
+    pub fn has_guide(&self) -> bool {
+        !self.guide.trim().is_empty()
+    }
 }
 
 /// A single problem.
@@ -219,6 +229,8 @@ impl Content {
             let mut sections = Vec::new();
             for section_dir in sorted_dirs(&track_dir)? {
                 let raw: RawSection = parse_toml(&section_dir.join("section.toml"))?;
+                let guide =
+                    fs::read_to_string(section_dir.join("guide.md")).unwrap_or_default();
                 let mut problems = Vec::new();
                 for problem_dir in sorted_dirs(&section_dir)? {
                     let raw_problem: RawProblem =
@@ -243,6 +255,7 @@ impl Content {
                     id: raw.id,
                     title: raw.title,
                     description: raw.description,
+                    guide,
                     dir: section_dir,
                     problems,
                 });

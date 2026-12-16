@@ -57,7 +57,9 @@ Checks every problem against its `reference.rs` and `starter.rs` (see "Content f
 
 ## TUI
 
-The home screen is a problem tree grouped by track, then section, on the left (with per-track and per-section solved counts and an overall solved bar; the first track and its first section start expanded, everything else collapsed) and a preview of the selected problem on the right — title, difficulty, status, attempts, and the statement. The problem screen shows the statement (with hints you reveal one at a time) on the left, your read-only solution code on top right, and run output on the bottom right in `tests` / `compiler` / `stdout` tabs. Code is edited in `nvim` (falling back to `nano` when `nvim` is not on `PATH`; `$EDITOR` is ignored) with `e`; runs happen on a worker thread so the UI stays responsive.
+The home screen is a problem tree grouped by track, then section, on the left (with per-track and per-section solved counts and an overall solved bar; the first track and its first section start expanded, everything else collapsed) and a preview on the right — the selected section's guide when a section row is selected, or the selected problem's title, difficulty, status, attempts, and statement. The problem screen shows the statement (with hints you reveal one at a time) on the left, your read-only solution code on top right, and run output on the bottom right in `tests` / `compiler` / `stdout` tabs. Code is edited in `nvim` (falling back to `nano` when `nvim` is not on `PATH`; `$EDITOR` is ignored) with `e`; runs happen on a worker thread so the UI stays responsive.
+
+Each section can ship an optional `guide.md`, a markdown page explaining the topic. Press `d` on a section or problem row (or on the problem screen) to open its full-screen, scrollable guide; `Esc` returns to where you came from. Sections without a guide show a placeholder.
 
 Press `?` anywhere for the in-app keybinding overlay (`?` or `Esc` closes it).
 
@@ -76,9 +78,11 @@ Home screen:
 - `h` / `←` — collapse the selected track or section (on a problem row, collapses its section)
 - `l` / `→` — expand the selected track or section
 - `Enter` — open the selected problem (on a track or section row, toggles expand/collapse)
-- `e` — open the previewed problem and edit it in `nvim` (or `nano` if `nvim` is not on `PATH`)
-- `r` — open the previewed problem and run its visible tests
+- `d` — open the guide for the selected section (or the section of the selected problem)
+- `e` — open the previewed problem and edit it in `nvim` (or `nano` if `nvim` is not on `PATH`); unavailable on section rows, where the guide is previewed
+- `r` — open the previewed problem and run its visible tests; unavailable on section rows
 - `g` / `G` — jump to the top / bottom of the focused pane
+- `Ctrl+D` / `Ctrl+U` — scroll the preview pane down / up by half a page, without switching focus from the tree
 - `/` — filter problems by track or section title/id, or problem title/id (see below)
 
 Filter (`/` on the home screen): typing narrows the tree to matching problems, `↑`/`↓` move within the results, `Backspace` deletes, `Enter` confirms and keeps the filter, and `Esc` cancels and clears it. With a confirmed filter active, `Esc` on the home screen clears it.
@@ -94,8 +98,16 @@ Problem screen:
 - `e` — edit the solution in `nvim` (or `nano` if `nvim` is not on `PATH`; the code pane itself is read-only, and the file is reloaded afterwards)
 - `r` — run the visible tests
 - `s` — submit: run including hidden tests (`--cfg hidden`)
+- `d` — open the guide for this problem's section
 - `n` / `N` — next / previous problem
 - `R` — reset the solution to the starter code, after confirmation (`y`/`Y`/`Enter` confirm, `n`/`N`/`Esc` cancel)
+
+Guide screen:
+
+- `j` / `k` or `↑` / `↓` — scroll the guide by one line
+- `Ctrl+D` / `Ctrl+U` — scroll the guide down / up by half a page
+- `g` / `G` — jump to the top / bottom of the guide
+- `Esc` — close the guide and return to the previous screen (home or problem)
 
 Output pane (problem screen):
 
@@ -130,6 +142,7 @@ sections/
     track.toml
     01-basics/
       section.toml
+      guide.md       (optional)
       01-make-it-mutable/
         problem.toml
         problem.md
@@ -141,6 +154,7 @@ sections/
 
 - `track.toml` — `id`, `title`, and `description` for the track. The `id` is the directory name without the `NN-` prefix. A missing or malformed `track.toml` is a startup error.
 - `section.toml` — `id`, `title`, and `description` for the section. The `id` is the directory name without the `NN-` prefix.
+- `guide.md` — optional markdown guide for the section, rendered in the TUI on the section preview and on the full-screen guide page (`d`). Uses the same markdown subset as `problem.md` (headings, paragraphs, fenced code, lists, blockquotes, inline code/bold/italic, `---`). A leading H1 matching the section title is dropped. Absent or empty means the guide page shows a placeholder.
 - `problem.toml` — `id`, `title`, `difficulty` (`easy`, `medium`, or `hard`), `mode` (below), and an optional `minutes` estimate.
 - `problem.md` — the problem statement, rendered in the TUI (an absent file means an empty statement).
 - `starter.rs` — the starting code. Copied to `solutions/<section-id>/<problem-id>.rs` on first open/run, and used to reset a solution (`R` in the TUI).
