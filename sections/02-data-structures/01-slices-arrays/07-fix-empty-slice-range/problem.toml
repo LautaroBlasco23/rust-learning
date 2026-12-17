@@ -1,0 +1,6 @@
+id = "fix-empty-slice-range"
+title = "Fix the empty slice range"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

@@ -1,0 +1,6 @@
+id = "fix-length-init"
+title = "Fix the list length"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

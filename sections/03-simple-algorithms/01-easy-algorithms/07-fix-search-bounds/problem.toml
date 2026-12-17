@@ -1,0 +1,6 @@
+id = "fix-search-bounds"
+title = "Fix the binary search bounds"
+difficulty = "medium"
+kind = "fix"
+mode = "test"
+minutes = 10

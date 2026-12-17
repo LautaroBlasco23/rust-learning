@@ -1,6 +1,6 @@
 # learn-rust
 
-`learn-rust` is a terminal app for learning Rust syntax by solving small problems. It shows a statement and starter code, lets you edit the solution in your own editor, and compiles it with `rustc` so you see the real compiler diagnostics and test results. The curriculum ships with the repo: 123 problems in 22 sections, grouped into 4 tracks under `sections/`.
+`learn-rust` is a terminal app for learning Rust syntax by solving small problems. It shows a statement and starter code, lets you edit the solution in your own editor, and compiles it with `rustc` so you see the real compiler diagnostics and test results. The curriculum ships with the repo: 147 problems in 22 sections, grouped into 4 tracks under `sections/`.
 
 ## Requirements
 
@@ -37,7 +37,7 @@ With no subcommand, `learn-rust` launches the terminal UI.
 
 ### `learn-rust list [--json]`
 
-Lists every track, section and problem with its difficulty, mode, optional time estimate, and your progress marker (`[x]` passed, `[~]` attempted, `[ ]` todo). With `--json` it prints machine-readable JSON instead: tracks (`id`, `title`, `description`, and nested `sections`) plus a flattened top-level `sections` list for convenience; each section has `id`, `title`, `description`, and problems with `id`, `key`, `title`, `difficulty`, `mode`, `minutes`, `status`, `attempts`, and `last_run`.
+Lists every track, section and problem with its difficulty, kind, mode, optional time estimate, and your progress marker (`[x]` passed, `[~]` attempted, `[ ]` todo). With `--json` it prints machine-readable JSON instead: tracks (`id`, `title`, `description`, and nested `sections`) plus a flattened top-level `sections` list for convenience; each section has `id`, `title`, `description`, and problems with `id`, `key`, `title`, `difficulty`, `kind`, `mode`, `minutes`, `status`, `attempts`, and `last_run`.
 
 ### `learn-rust run <section/problem> [--submit]`
 
@@ -57,7 +57,7 @@ Checks every problem against its `reference.rs` and `starter.rs` (see "Content f
 
 ## TUI
 
-The home screen is a problem tree grouped by track, then section, on the left (with per-track and per-section solved counts and an overall solved bar; the first track and its first section start expanded, everything else collapsed) and a preview on the right — the selected section's guide when a section row is selected, or the selected problem's title, difficulty, status, attempts, and statement. The problem screen shows the statement (with hints you reveal one at a time) on the left, your read-only solution code on top right, and run output on the bottom right in `tests` / `compiler` / `stdout` tabs. Code is edited in `nvim` (falling back to `nano` when `nvim` is not on `PATH`; `$EDITOR` is ignored) with `e`; runs happen on a worker thread so the UI stays responsive.
+The home screen is a problem tree grouped by track, then section, on the left (with per-track and per-section solved counts and an overall solved bar; the first track and its first section start expanded, everything else collapsed) and a preview on the right — the selected section's guide when a section row is selected, or the selected problem's title, difficulty, status, attempts, and statement. Problem rows carry a colored kind marker before the title: `(I)` implement (blue), `(F)` fix (magenta), `(O)` optimize (cyan); the preview and problem header show the kind name as a chip. The problem screen shows the statement (with hints you reveal one at a time) on the left, your read-only solution code on top right, and run output on the bottom right in `tests` / `compiler` / `stdout` tabs. Code is edited in `nvim` (falling back to `nano` when `nvim` is not on `PATH`; `$EDITOR` is ignored) with `e`; runs happen on a worker thread so the UI stays responsive.
 
 Each section can ship an optional `guide.md`, a markdown page explaining the topic. Press `d` on a section or problem row (or on the problem screen) to open its full-screen, scrollable guide; `Esc` returns to where you came from. Sections without a guide show a placeholder.
 
@@ -155,57 +155,63 @@ sections/
 - `track.toml` — `id`, `title`, and `description` for the track. The `id` is the directory name without the `NN-` prefix. A missing or malformed `track.toml` is a startup error.
 - `section.toml` — `id`, `title`, and `description` for the section. The `id` is the directory name without the `NN-` prefix.
 - `guide.md` — optional markdown guide for the section, rendered in the TUI on the section preview and on the full-screen guide page (`d`). Uses the same markdown subset as `problem.md` (headings, paragraphs, fenced code, lists, blockquotes, inline code/bold/italic, `---`). A leading H1 matching the section title is dropped. Absent or empty means the guide page shows a placeholder.
-- `problem.toml` — `id`, `title`, `difficulty` (`easy`, `medium`, or `hard`), `mode` (below), and an optional `minutes` estimate.
+- `problem.toml` — `id`, `title`, `difficulty` (`easy`, `medium`, or `hard`), `kind` (`implement`, `fix`, or `optimize`; defaults to `implement`), `mode` (below), and an optional `minutes` estimate.
 - `problem.md` — the problem statement, rendered in the TUI (an absent file means an empty statement).
 - `starter.rs` — the starting code. Copied to `solutions/<section-id>/<problem-id>.rs` on first open/run, and used to reset a solution (`R` in the TUI).
 - `tests.rs` — the tests compiled together with your solution. Optional in general (compile-mode problems may omit it); every problem in the current curriculum ships one.
 - `reference.rs` — a known-good solution. `learn-rust verify` runs every problem against it.
 - `hints.md` — optional. Split into individual hints on `## ` headings; the TUI reveals them one at a time with `h`.
 
+`kind` in `problem.toml`:
+
+- `kind = "implement"` (the default when omitted) — the starter is incomplete; write the implementation. 117 current problems use this kind.
+- `kind = "fix"` — the starter is already complete code containing a bug; read the code and fix it. 24 current problems use this kind, including 6 in compile mode.
+- `kind = "optimize"` — the starter is complete and correct but too slow; improve its complexity while keeping behavior. Tests include a timing-budget test. 6 current problems use this kind.
+
 `mode` in `problem.toml`:
 
-- `mode = "test"` (the default when omitted) — the solution is compiled together with `tests.rs`; it passes only if compilation succeeds and every test passes. Of the 123 current problems, 117 are test mode.
+- `mode = "test"` (the default when omitted) — the solution is compiled together with `tests.rs`; it passes only if compilation succeeds and every test passes. Of the 147 current problems, 141 are test mode.
 - `mode = "compile"` — only compilation matters: the solution passes if it compiles, regardless of test outcomes. These are usually problems where the starter contains a borrow-checker/lifetime error you must fix. 6 current problems use this mode.
 
-`learn-rust verify` enforces, for every problem: `reference.rs` compiles and (in test mode) passes all tests; in test mode `starter.rs` compiles but does not pass every test; in compile mode `starter.rs` fails to compile.
+`learn-rust verify` enforces, for every problem: `reference.rs` compiles and (in test mode) passes all tests; in test mode `starter.rs` compiles but does not pass every test; in compile mode `starter.rs` fails to compile. For optimize problems the starter fails the timing-budget test.
 
 ## Curriculum
 
-123 problems in 22 sections across 4 tracks (117 test mode, 6 compile mode):
+147 problems in 22 sections across 4 tracks (141 test mode, 6 compile mode; 117 implement, 24 fix, 6 optimize):
 
 Rust Syntax (`rust-syntax`):
 
-- Basics — 7 problems
-- Ownership — 6 problems
+- Basics — 8 problems
+- Ownership — 7 problems
 - Borrowing — 6 problems
 - Structs & Methods — 6 problems
 - Enums & Pattern Matching — 6 problems
-- Option & Result — 6 problems
-- String & &str — 6 problems
-- Iterators & Closures — 7 problems
-- Traits & Generics — 6 problems
+- Option & Result — 7 problems
+- String & &str — 7 problems
+- Iterators & Closures — 8 problems
+- Traits & Generics — 7 problems
 - Lifetimes — 5 problems
-- Error Handling — 5 problems
+- Error Handling — 6 problems
 
 Data Structures (`data-structures`):
 
-- Arrays & Slices — 6 problems
-- HashMaps & HashSets — 6 problems
-- Stacks & Queues — 6 problems
-- Linked Lists — 5 problems
-- Binary Trees — 5 problems
+- Arrays & Slices — 7 problems
+- HashMaps & HashSets — 7 problems
+- Stacks & Queues — 7 problems
+- Linked Lists — 6 problems
+- Binary Trees — 6 problems
 
 Simple Algorithms (`simple-algorithms`):
 
-- Warm-up Algorithms — 6 problems
-- Sorting — 4 problems
-- Two Pointers — 4 problems
+- Warm-up Algorithms — 8 problems
+- Sorting — 6 problems
+- Two Pointers — 6 problems
 
 Advanced Algorithms (`advanced-algorithms`):
 
-- Recursion — 5 problems
-- Graphs — 5 problems
-- Dynamic Programming — 5 problems
+- Recursion — 7 problems
+- Graphs — 7 problems
+- Dynamic Programming — 7 problems
 
 ## Design mockups
 

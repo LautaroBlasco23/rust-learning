@@ -1,0 +1,6 @@
+id = "fix-word-count"
+title = "Fix the word count"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

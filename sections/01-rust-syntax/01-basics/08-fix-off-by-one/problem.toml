@@ -1,0 +1,6 @@
+id = "fix-off-by-one"
+title = "Fix the off-by-one total"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

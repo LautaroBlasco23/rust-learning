@@ -1,5 +1,6 @@
 id = "dangling-reference"
 title = "Dangling reference"
 difficulty = "easy"
+kind = "fix"
 mode = "compile"
 minutes = 5

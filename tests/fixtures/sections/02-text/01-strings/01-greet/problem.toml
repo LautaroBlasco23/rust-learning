@@ -1,4 +1,5 @@
 id = "greet"
 title = "Greet by name"
 difficulty = "medium"
+kind = "optimize"
 mode = "test"

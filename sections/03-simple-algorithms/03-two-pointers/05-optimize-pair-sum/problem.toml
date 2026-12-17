@@ -1,0 +1,6 @@
+id = "optimize-pair-sum"
+title = "Optimize pair-sum search"
+difficulty = "medium"
+kind = "optimize"
+mode = "test"
+minutes = 15

@@ -1,0 +1,6 @@
+id = "optimize-subarray"
+title = "Optimize maximum subarray"
+difficulty = "medium"
+kind = "optimize"
+mode = "test"
+minutes = 15

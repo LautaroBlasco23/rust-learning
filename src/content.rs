@@ -88,6 +88,30 @@ impl fmt::Display for Difficulty {
     }
 }
 
+/// What kind of exercise a problem is, from `problem.toml`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProblemKind {
+    /// Write the implementation from an incomplete starter.
+    #[default]
+    Implement,
+    /// Read an already-written implementation and fix its bug.
+    Fix,
+    /// Read a correct but slow implementation and make it faster.
+    Optimize,
+}
+
+impl fmt::Display for ProblemKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let s = match self {
+            ProblemKind::Implement => "implement",
+            ProblemKind::Fix => "fix",
+            ProblemKind::Optimize => "optimize",
+        };
+        write!(f, "{s}")
+    }
+}
+
 /// How a problem is judged, from `problem.toml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -157,6 +181,7 @@ pub struct Problem {
     pub section_id: String,
     pub title: String,
     pub difficulty: Difficulty,
+    pub kind: ProblemKind,
     pub mode: ProblemMode,
     /// Optional time estimate in minutes.
     pub minutes: Option<u64>,
@@ -244,6 +269,7 @@ impl Content {
                         section_id: raw.id.clone(),
                         title: raw_problem.title,
                         difficulty: raw_problem.difficulty,
+                        kind: raw_problem.kind.unwrap_or_default(),
                         mode: raw_problem.mode.unwrap_or_default(),
                         minutes: raw_problem.minutes,
                         dir: problem_dir,
@@ -341,6 +367,8 @@ struct RawProblem {
     id: String,
     title: String,
     difficulty: Difficulty,
+    #[serde(default)]
+    kind: Option<ProblemKind>,
     #[serde(default)]
     mode: Option<ProblemMode>,
     #[serde(default)]

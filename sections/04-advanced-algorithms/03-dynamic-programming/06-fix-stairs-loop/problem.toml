@@ -1,0 +1,6 @@
+id = "fix-stairs-loop"
+title = "Fix the climbing stairs loop"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

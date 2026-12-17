@@ -1,0 +1,6 @@
+id = "fix-error-variant"
+title = "Fix the error variant"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

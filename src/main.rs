@@ -126,6 +126,7 @@ fn cmd_list(root: &Path, json: bool) -> Result<ExitCode, String> {
                     "key": p.key(),
                     "title": p.title,
                     "difficulty": p.difficulty.to_string(),
+                    "kind": p.kind.to_string(),
                     "mode": p.mode.to_string(),
                     "minutes": p.minutes,
                     "status": progress.status(&p.key()).to_string(),
@@ -172,10 +173,11 @@ fn cmd_list(root: &Path, json: bool) -> Result<ExitCode, String> {
                     .map(|m| format!(", {m} min"))
                     .unwrap_or_default();
                 println!(
-                    "    {marker} {}  {}  ({}, {}{})",
+                    "    {marker} {}  {}  ({}, {}, {}{})",
                     problem.key(),
                     problem.title,
                     problem.difficulty,
+                    problem.kind,
                     problem.mode,
                     minutes
                 );

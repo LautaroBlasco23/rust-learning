@@ -1,0 +1,6 @@
+id = "optimize-duplicates"
+title = "Optimize duplicate detection"
+difficulty = "medium"
+kind = "optimize"
+mode = "test"
+minutes = 15

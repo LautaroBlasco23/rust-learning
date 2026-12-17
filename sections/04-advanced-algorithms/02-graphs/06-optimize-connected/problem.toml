@@ -1,0 +1,6 @@
+id = "optimize-connected"
+title = "Optimize connectivity check"
+difficulty = "medium"
+kind = "optimize"
+mode = "test"
+minutes = 15

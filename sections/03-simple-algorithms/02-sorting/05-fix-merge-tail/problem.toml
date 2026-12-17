@@ -1,0 +1,6 @@
+id = "fix-merge-tail"
+title = "Fix the merge tail"
+difficulty = "medium"
+kind = "fix"
+mode = "test"
+minutes = 10

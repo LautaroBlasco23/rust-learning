@@ -6,7 +6,7 @@
 //! editor (`nvim`, falling back to `nano`) is launched by temporarily
 //! handing the terminal back.
 
-use crate::content::{Content, Difficulty, Problem, ProblemMode};
+use crate::content::{Content, Difficulty, Problem, ProblemKind, ProblemMode};
 use crate::highlight;
 use crate::markdown;
 use crate::runner::{self, CompileResult, RunOptions, RunReport};
@@ -45,6 +45,8 @@ const GREEN: Color = Color::Rgb(0x3f, 0xb9, 0x50);
 const RED: Color = Color::Rgb(0xf8, 0x51, 0x49);
 const YELLOW: Color = Color::Rgb(0xd2, 0x99, 0x22);
 const BLUE: Color = Color::Rgb(0x58, 0xa6, 0xff);
+const MAGENTA: Color = Color::Rgb(0xc6, 0x78, 0xdd);
+const CYAN: Color = Color::Rgb(0x39, 0xc5, 0xcf);
 const SEL_BG: Color = Color::Rgb(0x1d, 0x26, 0x34);
 
 fn fg(c: Color) -> Style {
@@ -58,6 +60,20 @@ fn difficulty_color(d: Difficulty) -> Color {
         Difficulty::Easy => GREEN,
         Difficulty::Medium => YELLOW,
         Difficulty::Hard => RED,
+    }
+}
+fn kind_marker(kind: ProblemKind) -> &'static str {
+    match kind {
+        ProblemKind::Implement => "(I)",
+        ProblemKind::Fix => "(F)",
+        ProblemKind::Optimize => "(O)",
+    }
+}
+fn kind_color(kind: ProblemKind) -> Color {
+    match kind {
+        ProblemKind::Implement => BLUE,
+        ProblemKind::Fix => MAGENTA,
+        ProblemKind::Optimize => CYAN,
     }
 }
 fn status_color(s: Status) -> Color {
@@ -1649,6 +1665,11 @@ impl App {
                     Style::default().fg(status_color(status)).bg(bg),
                 ));
                 spans.push(Span::styled(" ", bar_style));
+                spans.push(Span::styled(
+                    kind_marker(problem.kind),
+                    Style::default().fg(kind_color(problem.kind)).bg(bg),
+                ));
+                spans.push(Span::styled(" ", bar_style));
                 let title_style = Style::default().fg(TEXT).bg(bg);
                 let title_style = if selected {
                     title_style.add_modifier(Modifier::BOLD)
@@ -1716,6 +1737,13 @@ impl App {
                         ),
                         Span::raw("  "),
                         Span::styled(
+                            format!(" {} ", problem.kind),
+                            Style::default()
+                                .fg(kind_color(problem.kind))
+                                .bg(PANE_ALT),
+                        ),
+                        Span::raw(" "),
+                        Span::styled(
                             format!(" {} ", problem.difficulty),
                             Style::default()
                                 .fg(difficulty_color(problem.difficulty))
@@ -1723,6 +1751,7 @@ impl App {
                         ),
                     ]));
                     let mut meta_parts: Vec<String> = vec![section.id.clone()];
+                    meta_parts.push(format!("kind: {}", problem.kind));
                     if let Some(m) = problem.minutes {
                         meta_parts.push(format!("{m} min"));
                     }
@@ -1876,6 +1905,7 @@ impl App {
             return;
         };
         let (status_text, status_color) = self.problem_status_chip(view);
+        let kind_text = format!(" {} ", view.problem.kind);
         let diff_text = format!(" {} ", view.problem.difficulty);
         let status_chip = format!(" {status_text} ");
         let running_text = if self.running {
@@ -1883,10 +1913,11 @@ impl App {
         } else {
             String::new()
         };
-        let right_width = (diff_text.chars().count()
+        let right_width = (kind_text.chars().count()
+            + diff_text.chars().count()
             + status_chip.chars().count()
             + running_text.chars().count()
-            + 2) as u16;
+            + 3) as u16;
         let chunks = Layout::default()
             .direction(Direction::Horizontal)
             .constraints([Constraint::Min(0), Constraint::Length(right_width)])
@@ -1904,6 +1935,13 @@ impl App {
             chunks[0],
         );
         let mut spans = vec![
+            Span::styled(
+                kind_text,
+                Style::default()
+                    .fg(kind_color(view.problem.kind))
+                    .bg(PANE_ALT),
+            ),
+            Span::raw(" "),
             Span::styled(
                 diff_text,
                 Style::default()

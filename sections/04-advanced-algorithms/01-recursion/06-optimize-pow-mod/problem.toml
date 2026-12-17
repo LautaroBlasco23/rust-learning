@@ -1,0 +1,6 @@
+id = "optimize-pow-mod"
+title = "Optimize modular exponentiation"
+difficulty = "medium"
+kind = "optimize"
+mode = "test"
+minutes = 15

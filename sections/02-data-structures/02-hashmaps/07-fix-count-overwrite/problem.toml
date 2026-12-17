@@ -1,0 +1,6 @@
+id = "fix-count-overwrite"
+title = "Fix the character count"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

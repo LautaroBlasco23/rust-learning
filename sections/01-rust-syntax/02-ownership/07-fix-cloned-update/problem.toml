@@ -1,0 +1,6 @@
+id = "fix-cloned-update"
+title = "Fix the cloned update"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

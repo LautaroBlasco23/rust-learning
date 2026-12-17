@@ -1,0 +1,6 @@
+id = "fix-zero-division"
+title = "Fix the zero division"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

@@ -1,0 +1,6 @@
+id = "fix-unclosed-stack"
+title = "Fix the unclosed stack"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

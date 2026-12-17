@@ -1,0 +1,6 @@
+id = "fix-power-base"
+title = "Fix the power base case"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

@@ -1,5 +1,6 @@
 id = "need-mut"
 title = "Make it mutable"
 difficulty = "easy"
+kind = "fix"
 mode = "compile"
 minutes = 3

@@ -1,0 +1,6 @@
+id = "fix-duplicate-compare"
+title = "Fix duplicate removal"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

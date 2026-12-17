@@ -1,4 +1,4 @@
-use learn_rust::content::{Content, Difficulty, ProblemMode};
+use learn_rust::content::{Content, Difficulty, ProblemKind, ProblemMode};
 use learn_rust::state::{Progress, Status};
 use std::path::{Path, PathBuf};
 
@@ -49,6 +49,7 @@ fn discovers_sections_and_problems_in_order() {
     assert_eq!(add.id, "add");
     assert_eq!(add.title, "Add two numbers");
     assert_eq!(add.difficulty, Difficulty::Easy);
+    assert_eq!(add.kind, ProblemKind::Implement);
     assert_eq!(add.mode, ProblemMode::Test);
     assert_eq!(add.minutes, Some(5));
     assert_eq!(add.key(), "basics/add");
@@ -57,8 +58,14 @@ fn discovers_sections_and_problems_in_order() {
     assert!(add.hints[0].contains("`+` operator"));
 
     let need_mut = &content.sections[1].problems[0];
+    assert_eq!(need_mut.kind, ProblemKind::Fix);
+    assert_eq!(need_mut.kind.to_string(), "fix");
     assert_eq!(need_mut.mode, ProblemMode::Compile);
     assert_eq!(need_mut.key(), "control/need-mut");
+
+    let (_, greet) = content.find("strings/greet").unwrap();
+    assert_eq!(greet.kind, ProblemKind::Optimize);
+    assert_eq!(greet.kind.to_string(), "optimize");
 
     assert_eq!(
         add.solution_path(Path::new("/root")),

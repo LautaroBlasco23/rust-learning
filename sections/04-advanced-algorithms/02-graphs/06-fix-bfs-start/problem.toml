@@ -1,0 +1,6 @@
+id = "fix-bfs-start"
+title = "Fix the BFS start case"
+difficulty = "medium"
+kind = "fix"
+mode = "test"
+minutes = 10

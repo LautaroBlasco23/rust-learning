@@ -82,11 +82,13 @@ fn home_screen_shows_header_tree_preview_and_footer() {
     assert!(screen.contains("Text"), "{screen}");
     assert!(screen.contains("Basics"), "{screen}");
     assert!(screen.contains("○"), "{screen}");
+    assert!(screen.contains("(I)"), "{screen}");
     assert!(screen.contains("Add two numbers"), "{screen}");
     assert!(screen.contains("0/1"), "{screen}");
 
     // Preview: title, metadata, statement, solution path, action hints.
     assert!(screen.contains("easy"), "{screen}");
+    assert!(screen.contains("implement"), "{screen}");
     assert!(screen.contains("status: todo"), "{screen}");
     assert!(screen.contains("0 attempts"), "{screen}");
     assert!(screen.contains("sum of its two arguments"), "{screen}");
@@ -117,6 +119,7 @@ fn problem_screen_shows_statement_code_output_and_footer() {
     assert!(screen.contains("basics"), "{screen}");
     assert!(screen.contains("Add two numbers"), "{screen}");
     assert!(screen.contains("○ todo"), "{screen}");
+    assert!(screen.contains(" implement "), "{screen}");
 
     // Pane titles; the code title is the exact lowercase relative path.
     assert!(screen.contains("PROBLEM"), "{screen}");
@@ -172,6 +175,7 @@ fn problem_screen_shows_compile_error_in_compiler_tab() {
 
     // Status chip flips to compile error and the compiler tab is active
     // with rustc's diagnostic verbatim.
+    assert!(screen.contains(" fix "), "{screen}");
     assert!(screen.contains("✗ compile error"), "{screen}");
     assert!(screen.contains("compile error"), "{screen}");
     assert!(screen.contains("error"), "{screen}");
@@ -309,6 +313,7 @@ fn hint_reveal_and_filter_work() {
     press(&mut app, KeyCode::Char('r'));
     let screen = render(&mut app);
     assert!(screen.contains("/gr"), "{screen}");
+    assert!(screen.contains("(O)"), "{screen}");
     assert!(screen.contains("Greet by name"), "{screen}");
     assert!(!screen.contains("Add two numbers"), "{screen}");
 

@@ -1,0 +1,6 @@
+id = "fix-fold-identity"
+title = "Fix the fold identity"
+difficulty = "easy"
+kind = "fix"
+mode = "test"
+minutes = 5

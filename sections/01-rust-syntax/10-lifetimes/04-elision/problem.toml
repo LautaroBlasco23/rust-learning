@@ -1,5 +1,6 @@
 id = "elision"
 title = "Fix a missing lifetime"
 difficulty = "medium"
+kind = "fix"
 mode = "compile"
 minutes = 5

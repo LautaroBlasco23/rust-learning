@@ -1,0 +1,6 @@
+id = "optimize-inversions"
+title = "Optimize inversion counting"
+difficulty = "medium"
+kind = "optimize"
+mode = "test"
+minutes = 20
